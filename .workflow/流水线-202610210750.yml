@@ -1,0 +1,59 @@
+version: "1.0"
+name: 构建、部署到自有主机
+displayName: 构建、部署到自有主机
+stages:
+- name: 构建
+  displayName: 构建
+  strategy: naturally
+  trigger: auto
+  steps:
+  - step: build@php
+    name: ""
+    displayName: PHP 构建
+    phpVersion: "8.0"
+    commands:
+    - "# 设置全局composer依赖仓库地址"
+    - composer config -g secure-http false
+    - composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/
+    - composer install
+    - php -v
+    artifacts:
+    - name: BUILD_ARTIFACT
+      path:
+      - ./
+      type: .tar.gz
+    notify: []
+    strategy:
+      retry: "0"
+      resource:
+        cpu: "2"
+        memory: "4"
+- name: 部署
+  displayName: 部署
+  strategy: naturally
+  trigger: auto
+  steps:
+  - step: deploy@agent
+    name: ""
+    displayName: 主机部署
+    deployArtifact:
+    - name: output
+      target: "~/gitee_go/deploy"
+      source: build
+      dependArtifact: BUILD_ARTIFACT
+      artifactRepository: default
+      artifactName: output
+      artifactVersion: latest
+    script: |-
+      # 请在此输入部署脚本，如启动Java应用如下
+      # nohup java -jar test.jar &gt; nohup.out &amp;
+       echo 'Hello Gitee!'
+    hostGroupID: {}
+    notify: []
+    strategy:
+      retry: "0"
+triggers:
+  trigger: manual
+notify: []
+strategy:
+  blocking: true
