@@ -74,3 +74,6 @@ config/resp_sign_keys.php
 __pycache__/
 *.pyc
 
+
+# 官网门户独立仓库维护（gitee.com/xinia/online-version-verification），不入主仓库
+update-system/
