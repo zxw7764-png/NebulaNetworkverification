@@ -4,6 +4,17 @@
 版本号遵循语义化版本（`主.次.修订`）。每次发版请在本文件顶部追加条目，并同步
 `lib/bootstrap.php` 的 `NB_VERSION`；发布到版本更新系统时，把对应条目整理为 `release_notes`。
 
+## [未发布] - 2026-10-22
+
+### 文档与官网（加密客户端生成器说明补齐）
+
+- **新文档** `docs/SEALER.md`：加密客户端生成器（`sealer/` 下 `NebulaSealClient.exe` / 加载壳 / VMProtect 壳加固）正式说明，覆盖目录与文件、界面三页填写（基础信息 / 安全策略 / 壳加固 / 程序图标）、成品明文边界、打包与交付、配置自动保存、常见问题；同步到 `yanzheng/docs/SEALER.md` 发布包。
+- **主文档索引补齐**：`README.md`、`docs/GUIDE.md`、`docs/ARCHITECTURE.md` 均加入 `SEALER.md` 链接与组件说明；`docs/API.md` 开头补充指向 `SEALER.md` 的提示（面向已有 exe 的封装场景）。
+- **官网同步（`update-system/`）**：
+  - `index.php` 产品构成区块新增「加密客户端生成器」卡片；核心功能区块首张卡改为该工具说明。
+  - `docs.html` 新增第 7 个标签页「加密客户端生成器」（`d7`），含完整在线说明与目录锚点；现有 `docs.js` 的 `#(d\d)-h` 锚点匹配可识别 `d7`，JS 无需改动。
+- **发行包**：`releases/NebulaSealClient.zip`（加密客户端生成器发行版，`sealer/build_py/` 打包产物），`sealer/` 开发目录本身不入仓。
+
 ## [未发布] - 2026-10-21
 
 ### 后台 CSP 合规（内联事件属性全部清掉）
