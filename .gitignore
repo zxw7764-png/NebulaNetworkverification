@@ -57,8 +57,8 @@ Thumbs.db
 # 打包工作目录与产物
 _pkg/
 *.zip
-# 例外：加密客户端生成器发行包
-!releases/NebulaSealClient.zip
+# 注：releases/ 下的发行包一律不入库（含 NebulaSealClient.zip，114MB，
+# 超出 GitHub 单文件 100MB 上限，且二进制本就该走 Releases 而非源码树）
 
 # SDK 编译产物
 sdk/build/out/
