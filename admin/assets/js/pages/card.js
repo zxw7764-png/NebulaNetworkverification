@@ -711,20 +711,25 @@ function cardExport() {
             </select>
         </div>
     </div>
-    <div class="field"><label>最大导出条数</label><input id="exLimit" type="number" value="10000"></div>
-    <div class="hint">提示：如需按批次导出，请在「卡密批次」页面操作。</div>`;
+    <div class="field"><label>最大导出条数</label><input id="exLimit" type="number" value="10000" max="200000"></div>
+    <div class="hint">单次上限 200000 条，超出部分会被截断并提示。<br>
+        提示：如需按批次导出，请在「卡密批次」页面操作。</div>`;
 
     openModal('导出卡密', body, [
         { text: '取消', cls: 'ghost', act: closeModal },
         { text: '导出', cls: '', act: async () => {
             try {
-                const { blob, name } = await apiDownload('card_export', {
+                const { blob, name, headers } = await apiDownload('card_export', {
                     format: document.getElementById('exFmt').value,
                     status: document.getElementById('exStatus').value,
                     limit: document.getElementById('exLimit').value,
                 }, 'cards.txt');
                 downloadBlob(blob, name);
-                toast('导出成功');
+                if (headers && headers.get('X-Export-Truncated') === '1') {
+                    toast(`已导出 ${headers.get('X-Export-Rows')} 条，共 ${headers.get('X-Export-Total')} 条，超出部分未导出`, 'warn');
+                } else {
+                    toast('导出成功');
+                }
                 closeModal();
             } catch (e) { toast('导出失败：' + e.message, 'err'); }
         }},

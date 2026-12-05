@@ -51,21 +51,31 @@ class Auth
         }
 
         $now = time();
-        $uid = Database::insert('users', [
-            'username'       => $username,
-            'password'       => Util::hashPassword($password),
-            'email'          => $email ?: null,
-            'nickname'       => $username,
-            'status'         => 1,
-            'group_id'       => 1,
-            'software_id'    => Software::currentId(),
-            'vip_expire'     => 0,
-            'points'         => 0,
-            'max_devices'    => Policy::defaultMaxDevices($sw),
-            'register_ip'    => $ip,
-            'created_at'     => $now,
-            'updated_at'     => $now,
-        ]);
+        try {
+            $uid = Database::insert('users', [
+                'username'       => $username,
+                'password'       => Util::hashPassword($password),
+                'email'          => $email ?: null,
+                'nickname'       => $username,
+                'status'         => 1,
+                'group_id'       => 1,
+                'software_id'    => Software::currentId(),
+                'vip_expire'     => 0,
+                'points'         => 0,
+                'max_devices'    => Policy::defaultMaxDevices($sw),
+                'register_ip'    => $ip,
+                'created_at'     => $now,
+                'updated_at'     => $now,
+            ]);
+        } catch (Throwable $e) {
+            // 并发同名注册：上面的 SELECT 与 INSERT 之间存在窗口，
+            // 第二个请求会撞 uk_username 唯一索引。转成业务错误，
+            // 不要让 PDOException 冒泡成 9999「服务器内部错误」。
+            if (Util::isDuplicateKey($e)) {
+                return ['ok' => false, 'code' => 1001, 'msg' => '用户名已存在', 'data' => null];
+            }
+            throw $e;
+        }
 
         Event::emit('user.register', [
             'user_id'     => $uid,

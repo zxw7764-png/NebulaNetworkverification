@@ -47,6 +47,22 @@ if (PHP_SAPI !== 'cli') {
     header('Content-Type: text/plain; charset=utf-8');
 }
 
+// ------------------------------------------------------------------
+// 进程互斥：cron 每分钟触发，上一轮没跑完就直接跳过。
+// 备份是「读 lastRunAt() → 判断 → 执行」，没有互斥时两个进程会同时
+// 认为「该备份了」而出双份；DELETE 任务虽幂等，并发也会互等行锁。
+// 锁文件放 logs/（与 cron_secret 同目录），进程退出时自动释放。
+// ------------------------------------------------------------------
+$lockFile = NB_ROOT . '/logs/cron.lock';
+@mkdir(NB_ROOT . '/logs', 0775, true);
+$lockFp   = @fopen($lockFile, 'c');
+if ($lockFp !== false && !flock($lockFp, LOCK_EX | LOCK_NB)) {
+    echo '[' . date('Y-m-d H:i:s') . "] cron 跳过：上一轮仍在执行（锁 {$lockFile}）\n";
+    exit;
+}
+// fopen 失败（目录不可写）时不禁用任务：所有任务本身幂等，
+// 宁可偶尔并发，也不能让定时清理/备份整体停摆。
+
 $start = microtime(true);
 $out   = [];
 
