@@ -17,6 +17,16 @@ date_default_timezone_set('Asia/Shanghai');
 
 session_start();
 
+// 安装向导不走 lib/bootstrap.php，这里手动补安全头。
+// 此前该页面是全站唯一没有任何安全响应头的入口（可被 iframe 嵌入 / MIME 嗅探）。
+if (!headers_sent()) {
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('X-Robots-Tag: noindex, nofollow');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+}
+
 $root        = dirname(__DIR__);
 $configFile  = $root . '/config/config.php';
 $schemaFile  = __DIR__ . '/schema.sql';

@@ -457,6 +457,35 @@ class Util
         return true;
     }
 
+    /**
+     * CSV 单元格公式注入防护。
+     * Excel / WPS / Google Sheets 会把以 = + - @ 开头的单元格当公式执行，
+     * 导出时统一加单引号前缀，让表格软件按纯文本处理。
+     */
+    public static function csvSafe($v): string
+    {
+        $s = (string) $v;
+        if ($s !== '' && in_array($s[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $s;
+        }
+        return $s;
+    }
+
+    /** 判断异常是否为唯一键冲突（MySQL 1062 / SQLSTATE 23000） */
+    public static function isDuplicateKey(Throwable $e): bool
+    {
+        if ($e instanceof PDOException) {
+            if ((string) $e->getCode() === '23000') {
+                return true;
+            }
+            $info = $e->errorInfo ?? null;
+            if (is_array($info) && (int) ($info[1] ?? 0) === 1062) {
+                return true;
+            }
+        }
+        return stripos($e->getMessage(), 'Duplicate entry') !== false;
+    }
+
     /** 数组白名单过滤 */
     public static function pick(array $src, array $keys): array
     {

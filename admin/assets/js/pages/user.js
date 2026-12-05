@@ -277,8 +277,10 @@ function userExport() {
                 </select>
             </div>
         </div>
-        <div class="field"><label>最大条数</label><input id="ueLimit" type="number" value="10000"></div>
-        <div class="hint">CSV 会包含用户名、昵称、邮箱、状态、会员到期、点数、设备上限等字段，可直接用于导入。</div>`,
+        <div class="field"><label>最大条数</label><input id="ueLimit" type="number" value="10000" max="200000"></div>
+        <div class="hint">单次上限 200000 条，超出部分会被截断并提示。<br>
+            CSV 含用户名、昵称、邮箱、状态、会员到期、点数、设备上限、用户组等字段，
+            该文件可直接用于「导入」：更新已有用户请选「更新」模式；新建用户需额外补一列「密码」。</div>`,
         [{ text: '取消', cls: 'ghost', act: closeModal },
          { text: '导出', cls: '', act: async () => {
              const st = pageState('user_list', DEFAULTS);
@@ -294,9 +296,13 @@ function userExport() {
                  payload.group_id = parseInt(scope.slice(6), 10) || 0;
              }
              try {
-                 const { blob, name } = await apiDownload('user_export', payload, 'users.csv');
+                 const { blob, name, headers } = await apiDownload('user_export', payload, 'users.csv');
                  downloadBlob(blob, name);
-                 toast('导出成功');
+                 if (headers && headers.get('X-Export-Truncated') === '1') {
+                     toast(`已导出 ${headers.get('X-Export-Rows')} 条，共 ${headers.get('X-Export-Total')} 条，超出部分未导出`, 'warn');
+                 } else {
+                     toast('导出成功');
+                 }
                  closeModal();
              } catch (e) { toast('导出失败：' + e.message, 'err'); }
          }}], 'wide');
@@ -309,8 +315,11 @@ function userImport() {
         <div class="field">
             <label>CSV 文件</label>
             <input id="uiFile" type="file" accept=".csv,.txt">
-            <div class="hint">格式：每行 <code>用户名,密码,昵称,邮箱,会员天数,点数,设备上限</code>，
-                至少需要「用户名,密码」两列。首行若为表头会自动跳过。</div>
+            <div class="hint">两种格式：<br>
+                ① 带表头（推荐）：按列名自动识别，列顺序随意、可缺列；可直接导入「导出用户」得到的 CSV。<br>
+                ② 无表头：每行 <code>用户名,密码,昵称,邮箱,会员天数,点数,设备上限</code>。<br>
+                新建用户必须有密码；「更新」模式下密码可留空。</div>
+            <button class="btn ghost" id="uiTpl" type="button" style="margin-top:6px">下载 CSV 模板</button>
         </div>
         <div class="row2">
             <div class="field"><label>已存在用户</label>
@@ -321,12 +330,17 @@ function userImport() {
             </div>
             <div class="field"><label>会员时长(天)</label>
                 <input id="uiDays" type="number" value="0" placeholder="0=不激活">
-                <div class="hint">当 CSV 未指定天数时使用此默认值</div>
+                <div class="hint">仅对新建用户生效；CSV 已指定天数或到期时间时以 CSV 为准（更新已有用户不会重置到期时间）</div>
             </div>
         </div>
         <div id="uiPreview" style="margin-top:8px"></div>`,
         [{ text: '取消', cls: 'ghost', act: closeModal },
          { text: '开始导入', cls: 'success', act: doImport }], 'wide');
+
+    document.getElementById('uiTpl').addEventListener('click', () => {
+        const csv = '\uFEFF用户名,密码,昵称,邮箱,会员天数,点数,设备上限\n';
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'user_import_template.csv');
+    });
 
     const fileInput = document.getElementById('uiFile');
     fileInput.addEventListener('change', async () => {
@@ -360,6 +374,7 @@ async function doImport() {
             <div class="stat c3"><div class="label">更新</div><div class="value">${d.update}</div></div>
             <div class="stat c4"><div class="label">失败</div><div class="value">${d.fail}</div></div>
         </div>
+        ${d.mode === 'header' ? '<div class="hint" style="margin-bottom:8px">已按表头自动识别列名。</div>' : ''}
         ${d.errors && d.errors.length ? `
             <div class="hint" style="margin-bottom:6px">错误明细（最多显示 50 条）：</div>
             <div class="code-box" style="max-height:220px">${d.errors.map(esc).join('\n')}</div>`
