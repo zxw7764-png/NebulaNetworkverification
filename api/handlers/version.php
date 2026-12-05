@@ -39,8 +39,10 @@ $selfHash = '';
 $selfSize = 0;
 if (Util::versionCompare($clientVer, $latest) === 0) {
     $selfRel  = Software::releaseOf($sw, $clientVer, $channel);
-    $selfHash = (string) ($selfRel['file_hash'] ?? '');
-    $selfSize = (int) ($selfRel['file_size'] ?? 0);
+    // 优先用 self_exe_hash（宿主 exe 自校验），fallback 到 file_hash。
+    // 老库没有 self_exe_* 字段时自动回退，不影响兼容性。
+    $selfHash = (string) ($selfRel['self_exe_hash'] ?? $selfRel['file_hash'] ?? '');
+    $selfSize = (int) (($selfRel['self_exe_size'] ?? 0) ?: ($selfRel['file_size'] ?? 0));
 }
 
 Response::ok([

@@ -24,6 +24,7 @@ function kpis(items) {
             <div class="label">${esc(it.label)}</div>
             <div class="value">${esc(String(it.value))}${it.unit ? `<span style="font-size:13px;font-weight:600;color:var(--text-sub);margin-left:2px">${esc(it.unit)}</span>` : ''}</div>
             ${it.extra ? `<div class="extra">${esc(it.extra)}</div>` : ''}
+            ${it.icon ? `<div class="s-ico ${it.iconCls || ''}"><i class="bi ${it.icon}"></i></div>` : ''}
         </div>`).join('')}</div>`;
 }
 
@@ -66,14 +67,14 @@ async function load(el) {
 
     // ---- 核心 KPI（一屏可扫） ----
     const kpi = kpis([
-        { label: '在线会话', value: rt.online ?? 0 },
-        { label: '在线用户', value: rt.online_users ?? 0 },
-        { label: '在线设备', value: rt.online_devices ?? 0 },
-        { label: '今日新增用户', value: td.new_users ?? 0 },
-        { label: '今日激活', value: td.activations ?? 0 },
-        { label: '今日登录', value: td.logins ?? 0 },
-        { label: '今日 API 调用', value: fmtNum(td.api_calls ?? 0), extra: `失败 ${fmtNum(td.api_fails ?? 0)}` },
-        { label: '今日代理充值', value: td.recharge ?? 0 },
+        { label: '在线会话', value: rt.online ?? 0, icon: 'bi-broadcast', iconCls: 'c-blue' },
+        { label: '在线用户', value: rt.online_users ?? 0, icon: 'bi-people', iconCls: 'c-green' },
+        { label: '在线设备', value: rt.online_devices ?? 0, icon: 'bi-pc-display', iconCls: 'c-orange' },
+        { label: '今日新增用户', value: td.new_users ?? 0, icon: 'bi-person-plus', iconCls: 'c-red' },
+        { label: '今日激活', value: td.activations ?? 0, icon: 'bi-lightning-charge', iconCls: 'c-blue' },
+        { label: '今日登录', value: td.logins ?? 0, icon: 'bi-box-arrow-in-right', iconCls: 'c-green' },
+        { label: '今日 API 调用', value: fmtNum(td.api_calls ?? 0), extra: `失败 ${fmtNum(td.api_fails ?? 0)}`, icon: 'bi-activity', iconCls: 'c-orange' },
+        { label: '今日代理充值', value: td.recharge ?? 0, icon: 'bi-cash-coin', iconCls: 'c-red' },
     ]);
 
     // ---- 曲线 ----
@@ -108,13 +109,13 @@ async function load(el) {
         `<span class="text-hint">TOP 10 · 近 ${days} 天</span>`);
 
     const distPanel = panel('卡密类型分布', d.type_dist && d.type_dist.length
-        ? donutChart(d.type_dist.map((t, i) => ({ label: t.name, value: t.total, color: PALETTE[i % PALETTE.length] })), { centerLabel: '卡密总数', size: 190 })
+        ? donutChart(d.type_dist.map((t, i) => ({ name: t.name, value: t.total, color: PALETTE[i % PALETTE.length] })), { centerLabel: '卡密总数', size: 190 })
         : chartEmpty('bi-pie-chart', '暂无卡密', '生成卡密后此处展示类型占比'));
 
     // ---- 运行状态 / 累计总量 ----
     const cache = rg.cache || {}, hb = rg.heartbeat || {};
     const runtimePanel = panel('运行状态与累计总量', `
-        <div class="stats" style="margin-bottom:16px">
+        <div class="stats" data-no-ico style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
             <div class="stat"><div class="label">缓存驱动</div><div class="value" style="font-size:18px">${esc(cache.driver || '-')}</div></div>
             <div class="stat"><div class="label">心跳待落库</div><div class="value" style="font-size:18px">${fmtNum(hb.pending ?? 0)}</div></div>
             <div class="stat"><div class="label">统计缓冲</div><div class="value" style="font-size:18px">${fmtNum(rg.stat_buffer ?? 0)}</div></div>
@@ -126,16 +127,34 @@ async function load(el) {
             ['绑定设备', fmtNum(tt.devices ?? 0)],
         ])}`);
 
-    const logs = (d.recent_logs || []).map(l => `
+    // 日志里存的是动作键（admin_login / admin_captcha…），直接铺出来像调试信息，
+    // 这里翻成中文；表只保留「动作 / 结果 / 信息」三列，时间收进动作格第二行，
+    // 避免四列在窄卡片里被横向截断（超出条数固定截断，不再把卡片撑长）。
+    const ACT_NAME = {
+        admin_login: '管理员登录', admin_logout: '管理员退出', admin_captcha: '图形验证码',
+        admin_guard: '风控拦截', guard: '风控拦截', admin_totp: '二次验证',
+        admin_session_bind: '会话校验', admin_setting: '保存系统设置',
+        admin_shop_setting: '保存发卡配置', admin_software_web_save: '保存官网内容',
+        admin_shop_sw_save: '发卡网开关', admin_user_kick: '强制下线',
+        admin_user_reset_pwd: '重置密码', admin_user_unlock: '解锁账号',
+        admin_user_clear_dev: '清空设备', admin_system_update: '系统更新',
+        admin_system_maintenance: '系统维护', admin_batch_delete: '批量删除',
+        login: '客户端登录', heartbeat: '心跳', init: '初始化握手',
+        activate: '激活卡密', version: '版本检查', unbind: '设备解绑',
+    };
+    const actName = a => ACT_NAME[a] || String(a || '-').replace(/^admin_/, '');
+    const logs = (d.recent_logs || []).slice(0, 8).map(l => `
         <tr>
-            <td class="mono">${esc(l.action)}</td>
+            <td>
+                <div class="cell-strong">${esc(actName(l.action))}</div>
+                <div class="cell-sub mono">${esc(l.time_text || '')}</div>
+            </td>
             <td>${l.result == 1 ? '<span class="tag green">成功</span>' : '<span class="tag red">失败</span>'}</td>
-            <td style="max-width:240px"><div class="cell-content" style="max-width:240px;-webkit-line-clamp:1">${esc(l.message || '')}</div></td>
-            <td class="mono">${esc(l.time_text || '')}</td>
+            <td><div class="cell-content" style="-webkit-line-clamp:1">${esc(l.message || '')}</div></td>
         </tr>`).join('');
     const recentPanel = panel('最近动态', logs ? `
-        <div class="table-wrap"><table>
-            <thead><tr><th>动作</th><th>结果</th><th>信息</th><th>时间</th></tr></thead>
+        <div class="table-wrap bs-logs"><table>
+            <thead><tr><th style="width:44%">动作</th><th style="width:18%">结果</th><th>信息</th></tr></thead>
             <tbody>${logs}</tbody></table>
         </div>` : chartEmpty('bi-journal-text', '暂无操作记录'));
 

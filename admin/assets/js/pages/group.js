@@ -51,10 +51,6 @@ async function render() {
                 <button class="btn bulk-hide success" id="gNew">+ 新增用户组</button>
             </div>
         </div>
-        <p class="muted" style="margin:-4px 0 12px;font-size:12.5px;line-height:1.7">
-            设备上限为「保底额度」：实际额度取 <b>max(用户自身额度, 所在组额度)</b>，组只能提升、不会降低用户已有额度。<br>
-            每日配额按「每个用户」独立计数，限制其当天调用客户端接口（心跳/激活/查询等）的次数；心跳约每 60 秒一次、每天约 1440 次，设置时请把心跳算进去。
-        </p>
         <div class="table-wrap">
             <table>
                 <thead><tr>

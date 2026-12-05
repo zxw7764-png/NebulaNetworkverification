@@ -68,10 +68,10 @@ async function render() {
 
     c.innerHTML = `
     <div class="stats">
-        <div class="stat"><div class="label">今日订单</div><div class="value">${st.today_count || 0}</div></div>
-        <div class="stat"><div class="label">今日收款</div><div class="value">&yen;${Number((st.today_paid || 0) / 100).toFixed(2)}</div></div>
-        <div class="stat"><div class="label">待支付</div><div class="value">${st.pending || 0}</div></div>
-        <div class="stat"><div class="label">人工待处理</div><div class="value">${st.manual || 0}</div></div>
+        <div class="stat"><div class="label">今日订单</div><div class="value">${st.today_count || 0}</div><div class="extra">今日 00:00 起</div></div>
+        <div class="stat"><div class="label">今日收款</div><div class="value">&yen;${Number((st.today_paid || 0) / 100).toFixed(2)}</div><div class="extra">今日 00:00 起</div></div>
+        <div class="stat"><div class="label">待支付</div><div class="value">${st.pending || 0}</div><div class="extra">超 30 分钟自动关闭</div></div>
+        <div class="stat"><div class="label">人工待处理</div><div class="value">${st.manual || 0}</div><div class="extra">需人工确认收款</div></div>
     </div>
     <div class="card">
             <div class="card-head">
@@ -98,10 +98,6 @@ async function render() {
                     </div>
                 </div>
             </div>
-        <div class="card-body"><div class="hint">
-            「确认发卡」表示收款已核实，系统从官方直发卡库自动取一张匹配规格的卡交付；
-            库存规格不齐时可用「补发」手工指定卡密。自动发卡的支付回调会直接发卡，无需人工操作。
-        </div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

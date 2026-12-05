@@ -23,6 +23,7 @@ function kpis(items) {
             <div class="label">${esc(it.label)}</div>
             <div class="value">${esc(String(it.value))}${it.unit ? `<span style="font-size:13px;font-weight:600;color:var(--text-sub);margin-left:2px">${esc(it.unit)}</span>` : ''}</div>
             ${it.extra ? `<div class="extra">${esc(it.extra)}</div>` : ''}
+            ${it.icon ? `<div class="s-ico ${it.iconCls || ''}"><i class="bi ${it.icon}"></i></div>` : ''}
         </div>`).join('')}</div>`;
 }
 
@@ -65,14 +66,14 @@ async function load(el) {
 
     // ---- 核心 KPI ----
     const kpi = kpis([
-        { label: '队列用户', value: sum.cohorts ?? 0, unit: '', extra: `满 7 天队列均值` },
-        { label: 'D1 留存', value: sum.d1 ?? 0, unit: '%' },
-        { label: 'D3 留存', value: sum.d3 ?? 0, unit: '%' },
-        { label: 'D7 留存', value: sum.d7 ?? 0, unit: '%' },
-        { label: '今日活跃', value: tier.today ?? 0 },
-        { label: '7 天活跃', value: tier.d7 ?? 0 },
-        { label: '30 天活跃', value: tier.d30 ?? 0 },
-        { label: '30 天沉默', value: tier.silent ?? 0, extra: `总用户 ${fmtNum(tier.total ?? 0)}` },
+        { label: '队列用户', value: sum.cohorts ?? 0, unit: '', extra: `满 7 天队列均值`, icon: 'bi-people', iconCls: 'c-blue' },
+        { label: 'D1 留存', value: sum.d1 ?? 0, unit: '%', icon: 'bi-calendar-check', iconCls: 'c-green' },
+        { label: 'D3 留存', value: sum.d3 ?? 0, unit: '%', icon: 'bi-calendar3', iconCls: 'c-orange' },
+        { label: 'D7 留存', value: sum.d7 ?? 0, unit: '%', icon: 'bi-calendar-week', iconCls: 'c-red' },
+        { label: '今日活跃', value: tier.today ?? 0, icon: 'bi-lightning-charge', iconCls: 'c-blue' },
+        { label: '7 天活跃', value: tier.d7 ?? 0, icon: 'bi-activity', iconCls: 'c-green' },
+        { label: '30 天活跃', value: tier.d30 ?? 0, icon: 'bi-graph-up', iconCls: 'c-orange' },
+        { label: '30 天沉默', value: tier.silent ?? 0, extra: `总用户 ${fmtNum(tier.total ?? 0)}`, icon: 'bi-moon-stars', iconCls: 'c-red' },
     ]);
 
     // ---- 留存队列表 ----
@@ -106,7 +107,7 @@ async function load(el) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px">
             <div>
                 <div style="font-size:13px;color:var(--text-sub);margin-bottom:10px">用户 · 激活 ≥ 2 张卡</div>
-                <div class="stats" style="margin-bottom:0">
+                <div class="stats auto" style="margin-bottom:0">
                     <div class="stat c1"><div class="label">购买用户</div><div class="value">${fmtNum(u.buyers ?? 0)}</div></div>
                     <div class="stat c2"><div class="label">复购率</div><div class="value">${u.rate ?? 0}<span style="font-size:13px">%</span></div></div>
                     <div class="stat c3"><div class="label">仅 1 张</div><div class="value">${fmtNum(u.once ?? 0)}</div></div>
@@ -115,7 +116,7 @@ async function load(el) {
             </div>
             <div>
                 <div style="font-size:13px;color:var(--text-sub);margin-bottom:10px">代理商 · 充值 ≥ 2 次</div>
-                <div class="stats" style="margin-bottom:0">
+                <div class="stats auto" style="margin-bottom:0">
                     <div class="stat c1"><div class="label">代理数</div><div class="value">${fmtNum(a.agents ?? 0)}</div></div>
                     <div class="stat c2"><div class="label">复充率</div><div class="value">${a.rate ?? 0}<span style="font-size:13px">%</span></div></div>
                     <div class="stat c3"><div class="label">仅 1 次</div><div class="value">${fmtNum(a.once ?? 0)}</div></div>
@@ -147,7 +148,6 @@ async function render() {
             <select id="anDays" title="统计天数">
                 ${[30, 14, 7, 60, 90].map(n => `<option value="${n}" ${n === 30 ? 'selected' : ''}>近 ${n} 天</option>`).join('')}
             </select>
-            <span class="text-hint">缓存 60s · 自动刷新</span>
         </div>
     </div>
     <div id="anBody">${loading('正在加载留存复购统计…')}</div>`;

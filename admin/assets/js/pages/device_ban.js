@@ -52,7 +52,7 @@ async function render() {
             </div>
             <div class="acts">
                 <button class="btn sm danger" data-bulk="unban" id="bBulkUnban" hidden>批量解除拉黑</button>
-                <span style="font-size:12px;color:#9ca3af">被拉黑的机器码无法登录/绑定任何账号</span>
+                <span style="font-size:12px;color:var(--text-faint)">被拉黑的机器码无法登录/绑定任何账号</span>
             </div>
         </div>
 

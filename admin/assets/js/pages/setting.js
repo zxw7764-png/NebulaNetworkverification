@@ -174,10 +174,10 @@ async function render() {
             <div class="logo-row">
                 <input id="stLogo" value="${esc(s.shop_logo || '')}" placeholder="https://... 或上传（留空用默认 logo.png）">
                 <button type="button" class="btn ghost sm" id="stLogoUpload">上传图片</button>
+                <button type="button" class="btn sm" id="stSaveLogo" ${can('settings.business') ? '' : 'disabled'}>保存 Logo</button>
             </div>
-            <div class="hint" id="stLogoHint">jpg / png / gif / webp，5MB 以内；上传后点下方「保存 Logo」生效</div>
+            <div class="hint" id="stLogoHint">jpg / png / gif / webp，5MB 以内；上传后点右侧「保存 Logo」生效</div>
         </div>
-        <button class="btn ghost sm" id="stSaveLogo" ${can('settings.business') ? '' : 'disabled'}>保存 Logo</button>
         <div class="row2">
             <div class="field"><label>开放注册</label>${boolSel('stReg', s.register_enable)}</div>
             <div class="field"><label>首页留言板</label>
@@ -920,7 +920,7 @@ async function loadHealth() {
                     <tr>
                         <td>${esc(x.name)}</td>
                         <td>${lvTag(x.level)}</td>
-                        <td style="color:#6b7280">${esc(x.text)}</td>
+                        <td style="color:var(--text-faint)">${esc(x.text)}</td>
                     </tr>`).join('')}</tbody>
             </table></div>`;
     } catch (e) {

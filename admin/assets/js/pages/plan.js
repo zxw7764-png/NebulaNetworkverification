@@ -62,7 +62,6 @@ async function render() {
                 <button class="btn bulk-hide success" id="pNew">+ 新增套餐</button>
             </div>
         </div>
-        <div class="card-body"><div class="hint">套餐按「排序」从大到小展示在官网首页；「所属软件」决定该套餐出现在哪个软件的官网（全部软件 = 通用）。勾选「高亮」会以推荐款样式突出显示。这里只管官网展示；发卡上架、售价、挂卡规格与商品陈列请在「商品与交易 → 商品管理」里配置。</div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

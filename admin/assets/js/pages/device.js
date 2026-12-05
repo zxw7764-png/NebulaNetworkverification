@@ -37,7 +37,7 @@ function riskTag(x) {
 
 function fpCell(x) {
     if (!x.fp_count) {
-        return '<span style="color:#9ca3af" title="客户端未上报 device_fp">未上报</span>';
+        return '<span style="color:var(--text-faint)" title="客户端未上报 device_fp">未上报</span>';
     }
     const view = x.fp_components_view || [];
     const names = view.map(c => c.label).join('·');
@@ -45,7 +45,7 @@ function fpCell(x) {
     return `<span data-fp="${x.id}"
         title="点击查看硬件明细：${esc(names)}（权重完整度 ${pct}%）"
         style="color:#2563eb;cursor:pointer;white-space:nowrap">${x.fp_count}项
-        <span style="color:#6b7280;font-size:12px;margin-left:4px">${esc(names)}</span></span>`;
+        <span style="color:var(--text-faint);font-size:12px;margin-left:4px">${esc(names)}</span></span>`;
 }
 
 async function render() {
@@ -71,7 +71,7 @@ async function render() {
             <td class="mono">${esc(x.ip || '-')}</td>
             <td>${x.online ? tag('在线', 'green') : (x.status === 1 ? tag('离线', 'gray') : tag('已解绑', 'red'))}</td>
             <td>${fpCell(x)}</td>
-            <td>${riskTag(x) || '<span style="color:#9ca3af">-</span>'}</td>
+            <td>${riskTag(x) || '<span style="color:var(--text-faint)">-</span>'}</td>
             <td class="mono" style="font-size:12px">${esc(x.last_seen)}</td>
             <td style="white-space:nowrap">
                 <button class="btn ghost sm" data-act="fp" data-id="${x.id}">指纹</button>
@@ -119,7 +119,7 @@ async function render() {
             </div>
         </div>
 
-        ${d.risk_total ? `<div style="padding:10px 20px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:13px;color:var(--warning)">
+        ${d.risk_total ? `<div style="padding:10px 20px;background:var(--tg-yellow-bg);border-bottom:1px solid var(--border);font-size:13px;color:var(--warning)">
             检测到 <b>${d.risk_total}</b> 台设备存在指纹风险（疑似模拟器/虚拟机、机器码伪造或多账号共用），可切换上方「风险」筛选查看。
         </div>` : ''}
 
@@ -210,13 +210,13 @@ function devFp(id) {
     const rows = comps.length ? comps.map(c => `
         <tr>
             <td><b>${esc(c.label)}</b>
-                <span style="color:#9ca3af;font-size:12px">权重 ${c.weight}</span></td>
+                <span style="color:var(--text-faint);font-size:12px">权重 ${c.weight}</span></td>
             <td class="mono" style="font-size:12px;word-break:break-all">
                 ${esc(c.value)}
                 ${c.vm_oui ? ' ' + tag('虚拟机网卡', 'red') : ''}
             </td>
         </tr>`).join('')
-        : `<tr><td colspan="2" style="color:#9ca3af">该设备未上报硬件组件明细</td></tr>`;
+        : `<tr><td colspan="2" style="color:var(--text-faint)">该设备未上报硬件组件明细</td></tr>`;
 
     openModal('设备指纹详情', `
         <div style="margin-bottom:14px">
@@ -225,18 +225,18 @@ function devFp(id) {
                 ${x.online ? tag('在线', 'green') : tag('离线', 'gray')}
             </div>
             <table style="width:100%">
-                <tr><td style="width:110px;color:#6b7280">机器码</td>
+                <tr><td style="width:110px;color:var(--text-faint)">机器码</td>
                     <td class="mono" style="font-size:12px;word-break:break-all">${esc(x.machine_id)}</td></tr>
-                <tr><td style="color:#6b7280">设备名</td><td>${esc(x.device_name || '-')}</td></tr>
-                <tr><td style="color:#6b7280">系统信息</td><td>${esc(x.os_info || '-')}</td></tr>
-                <tr><td style="color:#6b7280">绑定时间</td><td>${esc(x.bind_at || '-')}</td></tr>
-                <tr><td style="color:#6b7280">最后活跃</td><td>${esc(x.last_seen || '-')} · ${esc(x.ip || '-')}</td></tr>
+                <tr><td style="color:var(--text-faint)">设备名</td><td>${esc(x.device_name || '-')}</td></tr>
+                <tr><td style="color:var(--text-faint)">系统信息</td><td>${esc(x.os_info || '-')}</td></tr>
+                <tr><td style="color:var(--text-faint)">绑定时间</td><td>${esc(x.bind_at || '-')}</td></tr>
+                <tr><td style="color:var(--text-faint)">最后活跃</td><td>${esc(x.last_seen || '-')} · ${esc(x.ip || '-')}</td></tr>
             </table>
         </div>
 
         <div style="margin-bottom:6px;font-size:13px">
             <b>硬件组件</b>
-            <span style="color:#6b7280">完整度 ${pct}%（权重 ${x.fp_score || 0}/${maxScore}）</span>
+            <span style="color:var(--text-faint)">完整度 ${pct}%（权重 ${x.fp_score || 0}/${maxScore}）</span>
         </div>
         <div style="height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;margin-bottom:12px">
             <div style="height:100%;width:${pct}%;background:${barColor}"></div>
@@ -258,7 +258,7 @@ function devFp(id) {
             <div style="font-size:13px;margin-bottom:6px"><b>风险标记</b></div>
             ${x.risk && x.risk.length
                 ? x.risk.map(r => tag([...x.risk].includes(r) ? riskLabel(r) : r, r === 'vm' ? 'red' : 'amber')).join(' ')
-                : '<span style="color:#9ca3af">无</span>'}
+                : '<span style="color:var(--text-faint)">无</span>'}
         </div>
 
         <div class="hint" style="margin-top:12px">

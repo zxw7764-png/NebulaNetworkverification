@@ -48,15 +48,15 @@ function quotaCell(a) {
     if (a.charge_mode === 1) {
         const total = a.quota_left_total === -1 ? '不限' : (a.quota_left_total + ' 张');
         const detail = (a.types || []).filter(t => t.enabled).map(t => `${t.name} ${t.quota_text}`).join(' · ');
-        return `<b>${total}</b><div style="font-size:12px;color:#9ca3af">${esc(detail || '未配置')}</div>`;
+        return `<b>${total}</b><div style="font-size:12px;color:var(--text-faint)">${esc(detail || '未配置')}</div>`;
     }
     if (a.charge_mode === 2) {
         const detail = (a.types || []).filter(t => t.enabled)
             .map(t => `${t.name} ¥${t.price_text || '0.00'}`
                 + (t.price > 0 ? `（可生成 ${t.can_make} 张）` : '')).join(' · ');
-        return `¥ <b>${esc(a.balance_text)}</b><div style="font-size:12px;color:#9ca3af">${esc(detail || '未配置单价')}</div>`;
+        return `¥ <b>${esc(a.balance_text)}</b><div style="font-size:12px;color:var(--text-faint)">${esc(detail || '未配置单价')}</div>`;
     }
-    return '<span style="color:#9ca3af">不限量</span>';
+    return '<span style="color:var(--text-faint)">不限量</span>';
 }
 
 async function render() {
@@ -77,8 +77,8 @@ async function render() {
             <td>${a.id}</td>
             <td class="mono"><b>${esc(a.username)}</b></td>
             <td>${esc(a.nickname)}
-                ${a.nickname !== a.username ? `<div style="font-size:12px;color:#9ca3af">${esc(a.username)}</div>` : ''}
-                ${a.reg_code ? `<div style="font-size:12px;color:#9ca3af" title="注册使用的激活码">码 ${esc(a.reg_code)}</div>` : ''}
+                ${a.nickname !== a.username ? `<div style="font-size:12px;color:var(--text-faint)">${esc(a.username)}</div>` : ''}
+                ${a.reg_code ? `<div style="font-size:12px;color:var(--text-faint)" title="注册使用的激活码">码 ${esc(a.reg_code)}</div>` : ''}
             </td>
             <td>${esc(a.contact || '-')}</td>
             <td>${esc(a.software_name || '-')}</td>
@@ -273,7 +273,7 @@ function typeEditor(types, cardTypes, mode, groups = []) {
                     ${gOpts}
                 </select>
             </td>
-            <td style="color:#6b7280">${t.quota_used || 0} 张</td>
+            <td style="color:var(--text-faint)">${t.quota_used || 0} 张</td>
         </tr>`;
     }).join('');
 
@@ -443,8 +443,8 @@ function agentGrant(a) {
     const rows = types.map(t => `
         <tr>
             <td style="white-space:nowrap"><b>${esc(t.name)}</b></td>
-            <td style="color:#6b7280">${t.quota_total === -1 ? '不限' : t.quota_total + ' 张'}</td>
-            <td style="color:#6b7280">已用 ${t.quota_used}</td>
+            <td style="color:var(--text-faint)">${t.quota_total === -1 ? '不限' : t.quota_total + ' 张'}</td>
+            <td style="color:var(--text-faint)">已用 ${t.quota_used}</td>
             <td><input type="number" data-grant="${t.type}" value="0" style="width:110px"></td>
         </tr>`).join('');
 
@@ -542,7 +542,7 @@ async function agentDetail(id) {
                 ? ('¥ ' + t.price_text + ' / 张'
                    + (t.price > 0 ? `<div style="font-size:12px;color:#7c3aed">按余额可生成 ${t.can_make} 张</div>` : ''))
                 : '-'}</td>
-            <td>${t.group_name ? esc(t.group_name) : '<span style="color:#9ca3af">跟随兜底</span>'}</td>
+            <td>${t.group_name ? esc(t.group_name) : '<span style="color:var(--text-faint)">跟随兜底</span>'}</td>
         </tr>`).join('');
 
     const cardRows = (d.cards || []).map(x => `
@@ -600,7 +600,7 @@ async function agentDetail(id) {
         <tbody>${typeRows}</tbody>
     </table></div>
 
-    <div class="stats" style="margin-top:18px">
+    <div class="stats" style="margin-top:18px;grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="stat c1"><div class="label">卡密总数</div><div class="value">${s.total}</div></div>
         <div class="stat c2"><div class="label">未使用</div><div class="value">${s.unused}</div></div>
         <div class="stat"><div class="label">已使用</div><div class="value" style="color:var(--text-sub)">${s.used}</div></div>
@@ -612,16 +612,16 @@ async function agentDetail(id) {
     <h4 style="margin:18px 0 10px;font-size:14px">最近 30 张卡密</h4>
     ${cardRows ? `<div class="table-wrap"><table>
         <thead><tr><th>卡密</th><th>类型</th><th>时长/点数</th><th>设备</th><th>状态</th><th>使用者</th><th>生成时间</th></tr></thead>
-        <tbody>${cardRows}</tbody></table></div>` : '<p style="color:#9ca3af;font-size:13px">暂无卡密</p>'}
+        <tbody>${cardRows}</tbody></table></div>` : '<p style="color:var(--text-faint);font-size:13px">暂无卡密</p>'}
 
     <h4 style="margin:18px 0 10px;font-size:14px">最近批次</h4>
     ${batchRows ? `<div class="table-wrap"><table>
         <thead><tr><th>批次</th><th>名称</th><th>前缀</th><th>数量</th><th>已用</th><th>时间</th></tr></thead>
-        <tbody>${batchRows}</tbody></table></div>` : '<p style="color:#9ca3af;font-size:13px">暂无批次</p>'}
+        <tbody>${batchRows}</tbody></table></div>` : '<p style="color:var(--text-faint);font-size:13px">暂无批次</p>'}
 
     <h4 style="margin:18px 0 10px;font-size:14px">操作记录</h4>
     ${logRows ? `<div class="table-wrap"><table>
         <thead><tr><th>操作</th><th>详情</th><th>张数</th><th>IP</th><th>时间</th></tr></thead>
-        <tbody>${logRows}</tbody></table></div>` : '<p style="color:#9ca3af;font-size:13px">暂无记录</p>'}`,
+        <tbody>${logRows}</tbody></table></div>` : '<p style="color:var(--text-faint);font-size:13px">暂无记录</p>'}`,
     [{ text: '关闭', cls: '', act: closeModal }], 'wide');
 }

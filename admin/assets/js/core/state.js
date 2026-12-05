@@ -25,6 +25,12 @@ export const S = {
     page: 'dashboard',
     cache: {},
 
+    // 渲染序号：每次 go() 自增。页面模块在 await 之后拿自己进来时的序号比一下，
+    // 不一致就说明用户已经切走了，此时绝不能再往 #content 写东西 ——
+    // 否则旧页面的慢响应会把新页面覆盖掉（表现为新页面闪一下变旧页面，或
+    // 旧页面的绑定代码在新 DOM 上找不到元素而抛 null.addEventListener）。
+    renderSeq: 0,
+
     states: {},
 };
 

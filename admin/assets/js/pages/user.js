@@ -41,11 +41,11 @@ async function render() {
             ${rowCheckBox(u.id)}
             <td>${u.id}</td>
             <td><b>${esc(u.username)}</b>${u.nickname && u.nickname !== u.username
-                ? `<div style="font-size:12px;color:#9ca3af">${esc(u.nickname)}</div>` : ''}</td>
+                ? `<div style="font-size:12px;color:var(--text-faint)">${esc(u.nickname)}</div>` : ''}</td>
             <td>${u.software_id > 0 ? tag(esc(u.software_name || ('软件#' + u.software_id)), 'blue')
                 : tag('通用', 'gray')}</td>
             <td>${u.status === 0 && u.ban_text
-                ? `<div>${tag('封禁', 'red')}</div><div style="font-size:11px;color:#9ca3af;margin-top:2px">${esc(u.ban_text)}</div>`
+                ? `<div>${tag('封禁', 'red')}</div><div style="font-size:11px;color:var(--text-faint);margin-top:2px">${esc(u.ban_text)}</div>`
                 : statusTag(u.status, { 0: ['封禁', 'red'], 1: ['正常', 'green'], 2: ['冻结', 'yellow'] })}</td>
             <td>${u.vip_text === '未激活' ? tag('未激活', 'gray')
                 : (u.vip_valid ? tag(u.vip_text, 'green') : tag(u.vip_text, 'red'))}</td>
@@ -416,7 +416,7 @@ async function userDetail(id) {
             <td class="mono" style="font-size:12px">${esc(l.time_text)}</td>
             <td>${esc(l.action)}</td>
             <td>${l.result == 1 ? tag('成功', 'green') : tag('失败', 'red')}</td>
-            <td style="color:#6b7280">${esc(l.message || '')}</td>
+            <td style="color:var(--text-faint)">${esc(l.message || '')}</td>
             <td class="mono">${esc(l.ip || '')}</td>
         </tr>`).join('');
 

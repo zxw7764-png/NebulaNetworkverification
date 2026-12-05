@@ -79,10 +79,6 @@ async function render() {
                 <button class="btn bulk-hide success" id="sNew">+ 添加截图</button>
             </div>
         </div>
-        <div class="card-body"><div class="hint">
-            填写图片直链（必须以 <b>http://</b> 或 <b>https://</b> 开头），官网首页会以卡片形式展示。
-            建议使用横图，宽度 1200px 以上效果最佳。归属选「全部软件」所有官网都显示，选具体软件只在该软件官网显示。
-        </div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

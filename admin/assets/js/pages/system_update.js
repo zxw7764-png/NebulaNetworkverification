@@ -6,17 +6,20 @@
  */
 
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, isStale } from '../core/router.js';
 import { loading, esc, tag } from '../core/util.js';
 import { toast, confirmBox } from '../core/ui.js';
 
 register('system_update', render);
 
-async function render() {
+async function render(seq) {
     const c = document.getElementById('content');
     c.innerHTML = loading();
 
     const res = await api('system_update_check', { force: 1 }, true);
+    // 检查更新是一次真实网络往返（可能要几秒）；期间用户切走就丢弃本次结果，
+    // 否则会把新页面覆盖成更新页，后续绑定还会因为找不到元素而抛错。
+    if (isStale(seq)) return;
 
     if (res.code !== 0) {
         c.innerHTML = `
@@ -28,7 +31,7 @@ async function render() {
                 </div>
             </div>
             <div class="card-body">
-                <div style="padding:16px 20px;border-radius:10px;background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.3);font-size:13px">
+                <div style="padding:16px 20px;border-radius:10px;background:var(--tg-yellow-bg);color:var(--tg-yellow-fg);border:1px solid rgba(245,158,11,.3);font-size:13px">
                     ${esc(res.msg || '检查更新失败')}
                 </div>
             </div>
@@ -79,14 +82,14 @@ async function render() {
             </div>
             <div id="suPrecheckWrap" style="margin-top:16px"></div>`;
     } else if (!hasNew) {
-        actionHtml = `<div style="padding:12px 20px;border-radius:10px;background:rgba(34,197,94,.12);color:#86efac;border:1px solid rgba(34,197,94,.35);font-size:13px;margin-top:16px;display:flex;align-items:center;gap:8px">
+        actionHtml = `<div style="padding:12px 20px;border-radius:10px;background:var(--tg-green-bg);color:var(--tg-green-fg);border:1px solid rgba(34,197,94,.35);font-size:13px;margin-top:16px;display:flex;align-items:center;gap:8px">
             <i class="bi bi-check-circle" style="font-size:16px"></i> 当前已是最新版本，无需更新。
         </div>`;
     }
 
 
     const forceAlert = isForce ? `
-        <div style="padding:14px 20px;border-radius:10px;background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(239,68,68,.35);font-size:13px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px">
+        <div style="padding:14px 20px;border-radius:10px;background:var(--tg-red-bg);color:var(--tg-red-fg);border:1px solid rgba(239,68,68,.35);font-size:13px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px">
             <i class="bi bi-exclamation-triangle" style="font-size:16px;flex-shrink:0;color:#f87171"></i>
             <div>
                 <b>当前版本已停止支持</b><br>
@@ -96,7 +99,7 @@ async function render() {
 
 
     const minVersionHint = (hasNew && minVersion && !isForce && compareVersion(currentVer, minVersion) < 0)
-        ? `<div style="padding:10px 16px;border-radius:8px;background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.2);font-size:12px;margin-top:8px">
+        ? `<div style="padding:10px 16px;border-radius:8px;background:var(--tg-yellow-bg);color:var(--tg-yellow-fg);border:1px solid rgba(245,158,11,.2);font-size:12px;margin-top:8px">
             当前版本低于最低支持版本 v${esc(minVersion)}，更新后将获得更好的体验。
         </div>` : '';
 
@@ -186,7 +189,7 @@ async function loadPrecheck(latest, currentVer) {
         wrap.innerHTML = `<div class="card">
             <div class="card-head"><h3>升级影响预检</h3></div>
             <div class="card-body">
-                <div style="padding:14px 18px;border-radius:10px;background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.3);font-size:13px;line-height:1.6">
+                <div style="padding:14px 18px;border-radius:10px;background:var(--tg-yellow-bg);color:var(--tg-yellow-fg);border:1px solid rgba(245,158,11,.3);font-size:13px;line-height:1.6">
                     预检未完成：${esc((res && res.msg) || '未知原因')}<br>
                     仍可直接更新，但无法提前得知本站哪些文件被改动过（服务端会自动备份所有被覆盖的文件）。
                 </div>
@@ -219,7 +222,7 @@ async function loadPrecheck(latest, currentVer) {
         </div>`;
 
     const noHashWarn = hasHash ? '' : `
-        <div style="padding:14px 18px;border-radius:10px;background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.3);font-size:13px;line-height:1.6;margin-bottom:16px">
+        <div style="padding:14px 18px;border-radius:10px;background:var(--tg-yellow-bg);color:var(--tg-yellow-fg);border:1px solid rgba(245,158,11,.3);font-size:13px;line-height:1.6;margin-bottom:16px">
             <b>此更新包未携带逐文件哈希</b>，无法判断本站哪些文件被改动过，本次将全量覆盖（覆盖前会自动备份到
             <span class="mono">logs/update_backups/</span>）。
         </div>`;
@@ -227,7 +230,7 @@ async function loadPrecheck(latest, currentVer) {
     const modifiedHtml = modified.length ? `
         <div style="margin-top:20px;border:1px solid rgba(245,158,11,.35);border-radius:10px;overflow:hidden">
             <div style="padding:14px 16px;background:rgba(245,158,11,.08);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <div style="font-size:13px;color:#fcd34d">
+                <div style="font-size:13px;color:var(--tg-yellow-fg)">
                     <b>检测到 ${modified.length} 个文件在本地被修改过</b>
                     <div style="font-size:12px;color:var(--text-sub);margin-top:4px">默认勾选「保留」——不覆盖这些文件。取消勾选则用新版本覆盖（原文件仍会备份）。</div>
                 </div>
@@ -243,13 +246,13 @@ async function loadPrecheck(latest, currentVer) {
                         <span style="color:var(--text-faint);white-space:nowrap">本地 ${fmtSize(m.local_size)} / 新版 ${fmtSize(m.remote_size)}</span>
                     </label>`).join('')}
             </div>
-            ${d.truncated ? `<div style="padding:10px 16px;font-size:12px;color:#fcd34d">清单过长，仅展示前 500 项；未展示的项按「覆盖」处理。</div>` : ''}
+            ${d.truncated ? `<div style="padding:10px 16px;font-size:12px;color:var(--tg-yellow-fg)">清单过长，仅展示前 500 项；未展示的项按「覆盖」处理。</div>` : ''}
         </div>` : '';
 
     const deletedHtml = deleted.length ? `
         <div style="margin-top:16px;border:1px solid rgba(239,68,68,.3);border-radius:10px;overflow:hidden">
             <div style="padding:14px 16px;background:rgba(239,68,68,.07);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <div style="font-size:13px;color:#fca5a5">
+                <div style="font-size:13px;color:var(--tg-red-fg)">
                     <b>本次更新将删除 ${deleted.length} 个旧版文件</b>
                     <div style="font-size:12px;color:var(--text-sub);margin-top:4px">这些文件在新版本中已被移除。删除前同样会备份，可随时找回。</div>
                 </div>
@@ -276,7 +279,7 @@ async function loadPrecheck(latest, currentVer) {
                 ${stat('将覆盖', counts.overwrite || 0)}
                 ${stat('新增', counts.missing || 0)}
                 ${stat('你改过的', counts.modified || 0, counts.modified ? '#fbbf24' : '')}
-                ${stat('将删除', counts.deleted || 0, counts.deleted ? '#fca5a5' : '')}
+                ${stat('将删除', counts.deleted || 0, counts.deleted ? 'var(--tg-red-fg)' : '')}
             </div>
             ${modifiedHtml}
             ${deletedHtml}
@@ -363,7 +366,7 @@ async function doUpdate(latest, btn, keep, deleteRemoved) {
                         ${extra.length ? esc(extra.join('，')) + '<br>' : ''}
                         备份目录：${esc(d.backup_path || '-')}
                     </p>
-                    ${Array.isArray(d.errors) && d.errors.length ? `<div style="text-align:left;max-width:560px;margin:0 auto 20px;padding:12px 16px;border-radius:8px;background:rgba(239,68,68,.1);color:#fca5a5;font-size:12px;line-height:1.7">${d.errors.slice(0, 20).map(e => esc(e)).join('<br>')}</div>` : ''}
+                    ${Array.isArray(d.errors) && d.errors.length ? `<div style="text-align:left;max-width:560px;margin:0 auto 20px;padding:12px 16px;border-radius:8px;background:var(--tg-red-bg);color:var(--tg-red-fg);font-size:12px;line-height:1.7">${d.errors.slice(0, 20).map(e => esc(e)).join('<br>')}</div>` : ''}
                     <button class="btn success" id="suReload">刷新后台</button>
                 </div>
             </div>`;
@@ -417,6 +420,10 @@ async function renderLicenseCard() {
         if (st.code === 0 && st.data) d = st.data;
     } catch (e) { /* 状态获取失败按未激活展示 */ }
 
+    // await 期间可能已经切页：wrap 脱离文档后写进去也看不到，
+    // 更糟的是后面 getElementById 会拿到 null。这里直接收手。
+    if (!wrap.isConnected) return;
+
     wrap.innerHTML = `
     <div class="card">
         <div class="card-head">
@@ -446,8 +453,12 @@ async function renderLicenseCard() {
         });
     }
 
-    document.getElementById('licActivateBtn').addEventListener('click', async (ev) => {
-        const btn = ev.currentTarget;
+    // 卡片可能在 await 期间被别的页面顶掉（用户切页），此时 wrap 已脱离文档，
+    // 里面查不到 #licActivateBtn —— 直接放弃绑定，不要抛错打断后续流程。
+    const actBtn = document.getElementById('licActivateBtn');
+    if (!actBtn) return;
+
+    actBtn.addEventListener('click', async (ev) => {        const btn = ev.currentTarget;
         const key = (document.getElementById('licKeyInput').value || '').trim();
         if (!key) { toast('请输入授权码', 'err'); return; }
         btn.disabled = true; btn.textContent = '激活中...';

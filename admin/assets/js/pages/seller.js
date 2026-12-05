@@ -80,7 +80,6 @@ async function render() {
                 <button class="btn bulk-hide success" id="sNew">+ 新增商家</button>
             </div>
         </div>
-        <div class="card-body"><div class="hint">商家按「排序」从大到小展示在官网首页「购买商家」区块；勾选「推荐」会以推荐样式突出显示。Logo 与店铺链接仅支持 http/https 地址。归属选「全部软件」所有官网都显示，选具体软件只在该软件官网显示。</div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

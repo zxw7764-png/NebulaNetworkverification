@@ -31,7 +31,7 @@ async function render() {
             <td>${esc(l.username || '-')}</td>
             <td>${tag(l.action, 'blue')}</td>
             <td>${l.result == 1 ? tag('成功', 'green') : tag('失败', 'red')}</td>
-            <td style="color:#6b7280">${esc(l.message || '')}</td>
+            <td style="color:var(--text-faint)">${esc(l.message || '')}</td>
             <td class="mono">${esc(l.ip || '')}</td>
             <td class="mono" style="font-size:11.5px">${esc((l.machine_id || '-').slice(0, 16))}</td>
         </tr>`).join('');

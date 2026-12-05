@@ -88,11 +88,11 @@ async function renderOverview() {
     const recent = res.data.recent_events || [];
 
     const statCards = [
-        { label: '今日安全事件', value: s.events_today || 0, icon: 'bi-shield-exclamation', color: '#3b82f6' },
-        { label: '严重', value: s.critical_today || 0, icon: 'bi-x-octagon', color: '#ef4444' },
-        { label: '高危', value: s.high_today || 0, icon: 'bi-exclamation-triangle', color: '#f59e0b' },
-        { label: '中危', value: s.medium_today || 0, icon: 'bi-info-circle', color: '#eab308' },
-        { label: '阻断会话', value: s.blocked_sessions || 0, icon: 'bi-slash-circle', color: '#dc2626' },
+        { label: '今日安全事件', value: s.events_today || 0, icon: 'bi-shield-exclamation', cls: 'c1', iconCls: 'c-blue' },
+        { label: '严重', value: s.critical_today || 0, icon: 'bi-x-octagon', cls: 'c4', iconCls: 'c-red' },
+        { label: '高危', value: s.high_today || 0, icon: 'bi-exclamation-triangle', cls: 'c3', iconCls: 'c-orange' },
+        { label: '中危', value: s.medium_today || 0, icon: 'bi-info-circle', cls: 'c3', iconCls: 'c-yellow' },
+        { label: '阻断会话', value: s.blocked_sessions || 0, icon: 'bi-slash-circle', cls: 'c4', iconCls: 'c-red' },
     ];
 
     const distRows = dist.map(d => `<tr><td><b>${esc(eventLabel(d.event_type))}</b></td><td>${d.cnt}</td></tr>`).join('');
@@ -108,18 +108,12 @@ async function renderOverview() {
         </tr>`).join('');
 
     c.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px">
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-bottom:20px">
         ${statCards.map(sc => `
-            <div class="card" style="padding:18px">
-                <div style="display:flex;align-items:center;gap:12px">
-                    <div style="width:42px;height:42px;border-radius:10px;background:${sc.color}1a;display:flex;align-items:center;justify-content:center">
-                        <i class="bi ${sc.icon}" style="font-size:20px;color:${sc.color}"></i>
-                    </div>
-                    <div>
-                        <div style="font-size:24px;font-weight:700">${sc.value}</div>
-                        <div style="font-size:12px;color:#6b7280">${sc.label}</div>
-                    </div>
-                </div>
+            <div class="stat ${sc.cls}">
+                <div class="label">${sc.label}</div>
+                <div class="value">${sc.value}</div>
+                <div class="s-ico ${sc.iconCls || ''}"><i class="bi ${sc.icon}"></i></div>
             </div>`).join('')}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
@@ -272,7 +266,7 @@ async function showEventDetail(eventId) {
         try {
             const d = typeof e.event_detail === 'string' ? JSON.parse(e.event_detail) : e.event_detail;
             detailHtml = Object.entries(d).map(([k, v]) =>
-                `<div style="display:flex;padding:4px 0;border-bottom:1px solid var(--border)"><b style="width:140px;color:#6b7280">${esc(k)}</b><span style="flex:1">${esc(String(v))}</span></div>`
+                `<div style="display:flex;padding:4px 0;border-bottom:1px solid var(--border)"><b style="width:140px;color:var(--text-faint)">${esc(k)}</b><span style="flex:1">${esc(String(v))}</span></div>`
             ).join('');
         } catch (err) {
             detailHtml = '<pre style="white-space:pre-wrap">' + esc(String(e.event_detail)) + '</pre>';
@@ -297,13 +291,13 @@ async function showEventDetail(eventId) {
     ];
 
     const detailGrid = rows.map(([label, val]) =>
-        `<div style="display:flex;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><b style="width:120px;color:#6b7280;font-size:13px">${esc(label)}</b><span style="flex:1;font-size:13px">${val}</span></div>`
+        `<div style="display:flex;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><b style="width:120px;color:var(--text-faint);font-size:13px">${esc(label)}</b><span style="flex:1;font-size:13px">${val}</span></div>`
     ).join('');
 
     const body = `
         <div style="max-width:560px">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">${detailGrid}</div>
-            ${detailHtml ? `<div style="margin-top:12px"><div style="font-size:13px;font-weight:600;margin-bottom:8px;color:#6b7280"><i class="bi bi-info-circle"></i> 诊断详情</div>${detailHtml}</div>` : ''}
+            ${detailHtml ? `<div style="margin-top:12px"><div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text-faint)"><i class="bi bi-info-circle"></i> 诊断详情</div>${detailHtml}</div>` : ''}
         </div>`;
 
     const buttons = [];
@@ -373,7 +367,7 @@ async function renderRiskSessions() {
     <div class="card">
         <div class="card-head">
             <h3><i class="bi bi-exclamation-octagon"></i> 风险会话</h3>
-            <span style="color:#6b7280;font-size:13px">共 ${total} 条</span>
+            <span style="color:var(--text-faint);font-size:13px">共 ${total} 条</span>
         </div>
         <div class="table-wrap">
             ${rowsHtml ? `<table>
@@ -433,9 +427,9 @@ async function renderRiskDevices() {
     <div class="card">
         <div class="card-head">
             <h3><i class="bi bi-pc-display-exclamation"></i> 风险设备</h3>
-            <span style="color:#6b7280;font-size:13px">共 ${total} 条</span>
+            <span style="color:var(--text-faint);font-size:13px">共 ${total} 条</span>
         </div>
-        <div style="padding:12px 16px;color:#6b7280;font-size:13px;line-height:1.8">
+        <div style="padding:12px 16px;color:var(--text-faint);font-size:13px;line-height:1.8">
             按设备聚合统计运行时防护违规事件，同一设备反复出现违规说明长期信誉存在问题。
             <b>不建议</b>因为单次低可信事件（如进程访问风险）就封禁设备。
         </div>
@@ -502,7 +496,7 @@ async function renderPolicyList() {
                 <button class="btn sm" id="rtPolicyNew"><i class="bi bi-plus-lg"></i> 新建策略</button>
             </div>
         </div>
-        <div style="padding:10px 16px;font-size:12px;color:#9ca3af;border-bottom:1px solid var(--border)">
+        <div style="padding:10px 16px;font-size:12px;color:var(--text-faint);border-bottom:1px solid var(--border)">
             <i class="bi bi-info-circle"></i>
             策略按「软件专属 &gt; 全局」匹配：软件没有专属策略时回落全局策略，两者都没有时使用<b>内置默认策略（标准级全开）</b>。要关闭所有软件防护，建一条全局（作用范围=全局）等级 0 策略即可。
         </div>
@@ -572,7 +566,7 @@ function renderLevelModules(level) {
         const on = (mask & bit) !== 0;
         const style = on
             ? 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:12px;background:rgba(16,185,129,.12);color:#10b981;border:1px solid rgba(16,185,129,.35)'
-            : 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:12px;background:var(--input-bg,rgba(127,127,127,.08));color:#9ca3af;border:1px solid var(--border);opacity:.55;text-decoration:line-through';
+            : 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:12px;background:var(--input-bg,rgba(127,127,127,.08));color:var(--text-faint);border:1px solid var(--border);opacity:.55;text-decoration:line-through';
         return `<span style="${style}"><i class="bi ${on ? 'bi-check-circle-fill' : 'bi-x-circle'}"></i>${esc(label)}</span>`;
     }).join('');
 }
@@ -599,16 +593,16 @@ async function showPolicyEditor(policyId) {
         <div style="max-width:620px">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-bottom:16px">
                 <div>
-                    <label style="font-size:12px;color:#6b7280">策略名称</label>
+                    <label style="font-size:12px;color:var(--text-faint)">策略名称</label>
                     <input id="ptName" value="${esc(p?.policy_name || '')}" style="${inputStyle}">
                 </div>
                 <div>
-                    <label style="font-size:12px;color:#6b7280">作用范围</label>
+                    <label style="font-size:12px;color:var(--text-faint)">作用范围</label>
                     ${swSelect}
-                    <div class="hint" style="font-size:11px;color:#9ca3af;margin-top:4px">软件没有专属策略且无全局策略时，将使用内置默认（标准级全开）。想关闭某软件防护：给它建等级 0 策略，或建全局等级 0 策略。</div>
+                    <div class="hint" style="font-size:11px;color:var(--text-faint);margin-top:4px">软件没有专属策略且无全局策略时，将使用内置默认（标准级全开）。想关闭某软件防护：给它建等级 0 策略，或建全局等级 0 策略。</div>
                 </div>
                 <div>
-                    <label style="font-size:12px;color:#6b7280">防护等级</label>
+                    <label style="font-size:12px;color:var(--text-faint)">防护等级</label>
                     <select id="ptLevel" style="${inputStyle}">
                         <option value="0" ${p?.protection_level == 0 ? 'selected' : ''}>0 - 关闭</option>
                         <option value="1" ${p?.protection_level == 1 ? 'selected' : ''}>1 - 基础</option>
@@ -617,15 +611,15 @@ async function showPolicyEditor(policyId) {
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:12px;color:#6b7280">看门狗间隔(ms)</label>
+                    <label style="font-size:12px;color:var(--text-faint)">看门狗间隔(ms)</label>
                     <input id="ptWd" type="number" value="${p?.watchdog_interval_ms ?? 3000}" style="${inputStyle}">
                 </div>
             </div>
             <div style="margin-bottom:16px;padding:12px 14px;border:1px solid var(--border);border-radius:8px">
                 <div style="font-size:13px;font-weight:600;margin-bottom:4px"><i class="bi bi-shield-lock"></i> 本等级检测模块（随策略真实下发）</div>
-                <div id="ptLevelHint" style="font-size:12px;color:#6b7280;margin-bottom:10px"></div>
+                <div id="ptLevelHint" style="font-size:12px;color:var(--text-faint);margin-bottom:10px"></div>
                 <div id="ptLevelModules" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-                <div style="font-size:12px;color:#9ca3af;margin-top:10px;line-height:1.6">
+                <div style="font-size:12px;color:var(--text-faint);margin-top:10px;line-height:1.6">
                     检测模块由防护等级决定并随策略整档下发，不再单独勾选。
                     违规处置（弹窗/终止/上报）已并入下方中危/高危/严重三档动作；
                     看门狗开关随防护等级生效（关闭等级时客户端自动停止看门狗）。
@@ -633,7 +627,7 @@ async function showPolicyEditor(policyId) {
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px">
                 <div>
-                    <label style="font-size:12px;color:#6b7280">中危动作</label>
+                    <label style="font-size:12px;color:var(--text-faint)">中危动作</label>
                     <select id="ptMedAct" style="${inputStyle}">
                         <option value="REPORT" ${p?.medium_action === 'REPORT' ? 'selected' : ''}>仅上报</option>
                         <option value="TERMINATE" ${p?.medium_action === 'TERMINATE' ? 'selected' : ''}>终止进程</option>
@@ -641,7 +635,7 @@ async function showPolicyEditor(policyId) {
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:12px;color:#6b7280">高危动作</label>
+                    <label style="font-size:12px;color:var(--text-faint)">高危动作</label>
                     <select id="ptHighAct" style="${inputStyle}">
                         <option value="REPORT" ${p?.high_action === 'REPORT' ? 'selected' : ''}>仅上报</option>
                         <option value="TERMINATE" ${p?.high_action === 'TERMINATE' ? 'selected' : ''}>终止进程</option>
@@ -649,7 +643,7 @@ async function showPolicyEditor(policyId) {
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:12px;color:#6b7280">严重动作</label>
+                    <label style="font-size:12px;color:var(--text-faint)">严重动作</label>
                     <select id="ptCritAct" style="${inputStyle}">
                         <option value="REPORT" ${p?.critical_action === 'REPORT' ? 'selected' : ''}>仅上报</option>
                         <option value="TERMINATE" ${p?.critical_action === 'TERMINATE' ? 'selected' : ''}>终止进程</option>

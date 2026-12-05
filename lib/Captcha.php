@@ -5,7 +5,6 @@
  * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
  * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
  */
-
 /**
  * 图形验证码
  * ------------------------------------------------------------------
@@ -37,8 +36,11 @@ class Captcha
     /**
      * 输出 PNG 验证码图并把答案写入 session。
      * 调用方负责在调用前做完 RateLimit 限流等公共校验。
+     *
+     * @param bool $light 浅色皮肤：给浅色登录页用（后台新版登录页）。
+     *                    默认深色皮肤，官网/商城等前台页面不受影响。
      */
-    public static function render(int $len = 4): void
+    public static function render(int $len = 4, bool $light = false): void
     {
         if (!extension_loaded('gd')) {
             http_response_code(503);
@@ -55,14 +57,22 @@ class Captcha
         $_SESSION[self::SESSION_TS]  = time();
 
         // 画图
-        $w = 120;
-        $h = 38;
+        $w = $light ? 126 : 120;
+        $h = $light ? 42 : 38;
         $im = imagecreate($w, $h);
-        // 暗底（和官网深色调一致，避免亮色截图晃眼）
-        $bg    = imagecolorallocate($im, 18, 22, 36);
-        $fg    = imagecolorallocate($im, 220, 225, 240);
-        $line  = imagecolorallocate($im, 90, 110, 170);
-        $noise = imagecolorallocate($im, 170, 185, 220);
+        if ($light) {
+            // 浅色皮肤：浅底深字，与后台白卡片同色系，避免登录页出现一块黑色方块
+            $bg    = imagecolorallocate($im, 244, 247, 255);
+            $fg    = imagecolorallocate($im, 205, 214, 235);   // 边框
+            $line  = imagecolorallocate($im, 178, 200, 240);   // 干扰线
+            $noise = imagecolorallocate($im, 202, 214, 238);   // 噪点
+        } else {
+            // 暗底（和官网深色调一致，避免亮色截图晃眼）
+            $bg    = imagecolorallocate($im, 18, 22, 36);
+            $fg    = imagecolorallocate($im, 220, 225, 240);
+            $line  = imagecolorallocate($im, 90, 110, 170);
+            $noise = imagecolorallocate($im, 170, 185, 220);
+        }
 
         // 干扰线：4 条斜线，比噪点更能阻挡简单 OCR
         for ($i = 0; $i < 4; $i++) {
@@ -79,22 +89,65 @@ class Captcha
         }
 
         // 字符
-        $x = 14;
         $len = strlen($code);
-        for ($i = 0; $i < $len; $i++) {
-            // 颜色微抖，避免脚本按单一颜色阈值二分
-            $col = imagecolorallocate(
-                $im,
-                mt_rand(200, 240),
-                mt_rand(210, 240),
-                mt_rand(220, 245)
-            );
-            // 垂直抖动 0~6，水平轻微 1~2 抖动
-            $y = 8 + mt_rand(0, 6);
-            $dx = $x + mt_rand(0, 2);
-            // 内置 5 号字（最大号），4 字符 120px 宽度刚好
-            imagechar($im, 5, $dx, $y, $code[$i], $col);
-            $x += 22;
+        // 浅色皮肤优先用矢量字体（字更饱满、可带轻微倾斜），找不到字体再回落内置字
+        $ttf = $light ? self::fontFile() : null;
+        if ($ttf) {
+            $size  = 23;
+            $bx    = 18;
+            $stepX = 28;
+            for ($i = 0; $i < $len; $i++) {
+                // 深蓝黑字：浅底上足够清晰，又不像纯黑那么硬
+                $col = imagecolorallocate(
+                    $im,
+                    mt_rand(10, 55),
+                    mt_rand(70, 115),
+                    mt_rand(170, 220)
+                );
+                // 每个字符独立倾斜、轻微错位，抗切割/模板匹配
+                $angle = mt_rand(-9, 9);
+                $dy    = mt_rand(-2, 2);
+                $ok    = @imagettftext(
+                    $im, $size, $angle,
+                    $bx + mt_rand(0, 2), 31 + $dy,
+                    $col, $ttf, $code[$i]
+                );
+                if ($ok === false) {
+                    // FreeType 异常时退回内置字，保证图一定画得出来
+                    imagechar($im, 5, $bx, 13 + mt_rand(0, 4), $code[$i], $col);
+                }
+                $bx += $stepX;
+            }
+        } else {
+            // 浅色图稍宽：左留 18px、字距 28px，四字符整体居中
+            $x    = $light ? 18 : 14;
+            $step = $light ? 28 : 22;
+            $top  = $light ? 13 : 8;
+            for ($i = 0; $i < $len; $i++) {
+                if ($light) {
+                    // 深蓝黑字：浅底上足够清晰，又不像纯黑那么硬
+                    $col = imagecolorallocate(
+                        $im,
+                        mt_rand(10, 55),
+                        mt_rand(70, 115),
+                        mt_rand(170, 220)
+                    );
+                } else {
+                    // 颜色微抖，避免脚本按单一颜色阈值二分
+                    $col = imagecolorallocate(
+                        $im,
+                        mt_rand(200, 240),
+                        mt_rand(210, 240),
+                        mt_rand(220, 245)
+                    );
+                }
+                // 垂直抖动 0~6，水平轻微 1~2 抖动
+                $y = $top + mt_rand(0, 6);
+                $dx = $x + mt_rand(0, 2);
+                // 内置 5 号字（最大号）
+                imagechar($im, 5, $dx, $y, $code[$i], $col);
+                $x += $step;
+            }
         }
 
         // 边框
@@ -166,11 +219,43 @@ class Captcha
     }
 
     /**
+     * 找一个可用的矢量字体（仅浅色皮肤使用）。
+     * 不同系统路径不一样：Linux/FreeBSD 的 DejaVu、Windows 的 Arial、macOS 的 Arial。
+     * 全都找不到时返回 null，调用方回落到 GD 内置字体——宁可字丑，不能画不出图。
+     */
+    private static function fontFile(): ?string
+    {
+        static $cached = false;
+        if ($cached !== false) {
+            return $cached;
+        }
+        $cands = [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/local/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/TTF/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+            '/usr/local/share/fonts/LiberationSans-Bold.ttf',
+            'C:/Windows/Fonts/arialbd.ttf',
+            'C:/Windows/Fonts/arial.ttf',
+            '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+        ];
+        $cached = null;
+        foreach ($cands as $f) {
+            if (@is_file($f) && @is_readable($f)) {
+                $cached = $f;
+                break;
+            }
+        }
+        return $cached;
+    }
+
+    /**
      * 输出「请稍后再试」占位图（仍为 PNG）。
      * 限流等场景下不再返回 JSON——<img> 标签无法渲染 JSON，会出现
      * 「验证码不显示」且没有任何提示；统一画一张占位图保证可见。
      */
-    public static function renderBusy(string $text = '稍后再试'): void
+    public static function renderBusy(string $text = '稍后再试', bool $light = false): void
     {
         if (!extension_loaded('gd')) {
             http_response_code(503);
@@ -182,16 +267,22 @@ class Captcha
         self::ensureSession();
         self::clear(); // 占位图不算有效题目，旧答案一并清掉
 
-        $w = 120;
-        $h = 38;
+        $w = $light ? 126 : 120;
+        $h = $light ? 42 : 38;
         $im = imagecreate($w, $h);
-        imagecolorallocate($im, 26, 30, 46);              // 底色
-        $fg   = imagecolorallocate($im, 210, 216, 235);
-        $dim  = imagecolorallocate($im, 120, 128, 160);
+        if ($light) {
+            imagecolorallocate($im, 244, 247, 255);              // 底色
+            $fg  = imagecolorallocate($im, 60, 78, 110);
+            $dim = imagecolorallocate($im, 205, 214, 235);
+        } else {
+            imagecolorallocate($im, 26, 30, 46);                 // 底色
+            $fg  = imagecolorallocate($im, 210, 216, 235);
+            $dim = imagecolorallocate($im, 120, 128, 160);
+        }
         imagerectangle($im, 0, 0, $w - 1, $h - 1, $dim);
         // 居中输出（内置字体按 9px/字符估算）
         $x = max(4, (int) (($w - strlen($text) * 9) / 2));
-        imagestring($im, 4, $x, 12, $text, $fg);
+        imagestring($im, 4, $x, $light ? 14 : 12, $text, $fg);
 
         header('Content-Type: image/png');
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');

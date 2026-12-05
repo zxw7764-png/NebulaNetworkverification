@@ -46,11 +46,11 @@ async function load(c, force) {
             <h3><i class="bi bi-heart-pulse"></i> 安全巡检报告</h3>
             <div class="toolbar">
                 ${tag(r.summary, r.level === 'warn' ? 'danger' : 'ok')}
-                <span style="color:#6b7280;font-size:12px">巡检时间 ${esc(r.date)}</span>
+                <span style="color:var(--text-faint);font-size:12px">巡检时间 ${esc(r.date)}</span>
                 <button class="btn sm" id="secRefresh"><i class="bi bi-arrow-clockwise"></i> 立即巡检</button>
             </div>
         </div>
-        <div style="padding:12px 16px;color:#6b7280;font-size:13px;line-height:1.9">
+        <div style="padding:12px 16px;color:var(--text-faint);font-size:13px;line-height:1.9">
             每日由计划任务自动巡检一次（有异常时写入日志并保留报告文件），本页面打开时也会实时巡检一次。
             覆盖四类风险：同 IP 暴力破解嫌疑、同账号撞库嫌疑、密钥重置操作追踪、代理商卡密生成突增。
         </div>
@@ -71,8 +71,8 @@ async function load(c, force) {
         <div class="card-head"><h3>历史报告（最近 ${hist.length} 个文件）</h3></div>
         ${hist.map(h => `
         <details style="padding:10px 16px;border-bottom:1px solid rgba(148,163,184,.12)">
-            <summary style="cursor:pointer;font-size:13px"><b>${esc(h.file)}</b> <span style="color:#6b7280">${esc(h.time)}</span></summary>
-            <pre class="mono" style="font-size:12px;background:#0b0f19;color:#9ca3af;padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap;margin-top:8px">${esc(h.text)}</pre>
+            <summary style="cursor:pointer;font-size:13px"><b>${esc(h.file)}</b> <span style="color:var(--text-faint)">${esc(h.time)}</span></summary>
+            <pre class="mono" style="font-size:12px;background:#0b0f19;color:var(--text-faint);padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap;margin-top:8px">${esc(h.text)}</pre>
         </details>`).join('')}
     </div>` : ''}
     `;

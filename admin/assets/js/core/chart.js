@@ -204,12 +204,16 @@ export function donutChart(items, opts = {}) {
         offset += len;
     });
 
-    const legend = items.map(it => `
+    const legend = items.map(it => {
+        const pct = total ? Math.round(num(it.value) / total * 100) : 0;
+        return `
         <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:7px">
             <i style="width:9px;height:9px;border-radius:2px;background:${it.color};display:inline-block;flex:none"></i>
-            <span style="color:var(--text-sub);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escXml(it.name)}</span>
+            <span style="color:var(--text-sub);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escXml(it.name)}</span>
             <b class="mono" style="color:var(--text)">${fmtNum(it.value)}</b>
-        </div>`).join('');
+            <span style="color:var(--text-faint);font-size:11.5px;width:32px;text-align:right;flex:none">${pct}%</span>
+        </div>`;
+    }).join('');
 
     return `
     <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">

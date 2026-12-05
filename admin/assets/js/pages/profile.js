@@ -93,7 +93,7 @@ async function loadLoginHistory(page) {
                     <td class="mono" style="font-size:12px">${esc(l.time_text)}</td>
                     <td class="mono">${esc(l.ip)}</td>
                     <td>${l.result == 1 ? tag('成功', 'green') : tag('失败', 'red')}</td>
-                    <td style="color:#6b7280">${esc(l.message || '')}</td>
+                    <td style="color:var(--text-faint)">${esc(l.message || '')}</td>
                 </tr>`).join('')}</tbody>
         </table>
         ${pager(total, loginCurPage, loginPageSize)}` : '<div class="empty">暂无登录记录</div>';

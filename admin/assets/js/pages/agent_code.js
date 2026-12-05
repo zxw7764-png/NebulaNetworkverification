@@ -40,7 +40,7 @@ function specCell(c) {
         return `${t.name} ${spec}${grp}`;
     });
     return parts.length ? `<span style="font-size:12px">${esc(parts.join(' · '))}</span>`
-                        : '<span style="color:#9ca3af;font-size:12px">未开放任何类型</span>';
+                        : '<span style="color:var(--text-faint);font-size:12px">未开放任何类型</span>';
 }
 
 
@@ -106,7 +106,7 @@ async function renderCodes(c, st) {
             <td>${modeTag(x.charge_mode)}</td>
             <td>
                 ${specCell(x)}
-                <div style="font-size:12px;color:#9ca3af;margin-top:3px">
+                <div style="font-size:12px;color:var(--text-faint);margin-top:3px">
                     兜底：${x.group_name ? esc(x.group_name) : '不换组'} · ${x.max_devices} 设备 ·
                     ${x.can_void ? '可作废' : '不可作废'} ·
                     ${x.charge_mode === 2 && x.init_balance > 0
@@ -114,13 +114,13 @@ async function renderCodes(c, st) {
                     前缀：${x.card_prefix ? `<b class="mono">${esc(x.card_prefix)}</b>` : '代理自填'}
                 </div>
             </td>
-            <td>${x.used_count} / ${x.max_uses}${x.left_uses > 0 ? ` <span style="color:#16a34a;font-size:12px">剩 ${x.left_uses}</span>` : ' <span style="color:#9ca3af;font-size:12px">已用完</span>'}</td>
+            <td>${x.used_count} / ${x.max_uses}${x.left_uses > 0 ? ` <span style="color:#16a34a;font-size:12px">剩 ${x.left_uses}</span>` : ' <span style="color:var(--text-faint);font-size:12px">已用完</span>'}</td>
             <td style="font-size:12px">${esc(x.expire_text)}</td>
             <td>${statusTag(x.status, { 1: ['可用', 'green'], 0: ['已停用', 'gray'] })}</td>
             <td>
                 ${x.reg_count > 0
                     ? `<span data-act="detail" data-id="${x.id}" style="color:var(--primary-strong);cursor:pointer">${x.reg_count} 个</span>`
-                    : '<span style="color:#9ca3af">0</span>'}
+                    : '<span style="color:var(--text-faint)">0</span>'}
             </td>
             <td style="white-space:nowrap">
                 <button class="btn ghost sm" data-act="detail" data-id="${x.id}">详情</button>
@@ -530,7 +530,7 @@ function showCodes(codes) {
             成功生成 <b>${codes.length}</b> 个激活码，请复制后发放给代理商。
         </div>
         <div class="code-box">${codes.map(esc).join('\n')}</div>
-        <p style="margin-top:10px;color:#6b7280;font-size:13px">
+        <p style="margin-top:10px;color:var(--text-faint);font-size:13px">
             代理商打开 <code>/agent/#reg</code> 填入激活码即可注册；已注册过代理的码不能删除，只能停用。
         </p>`,
         [{ text: '复制全部', cls: 'ghost', act: () => copyText(codes.join('\n')).then(() => toast('已复制')) },
@@ -544,10 +544,10 @@ function codeDetail(c) {
     const typeRows = (c.types || []).map(t => {
         const spec = t.enabled
             ? (isBal ? ('¥ ' + t.price_text + ' / 张') : t.quota_text)
-            : '<span style="color:#9ca3af">未开放</span>';
+            : '<span style="color:var(--text-faint)">未开放</span>';
         const grp = (t.enabled && t.group_name)
             ? esc(t.group_name)
-            : '<span style="color:#9ca3af">跟随兜底</span>';
+            : '<span style="color:var(--text-faint)">跟随兜底</span>';
         return `<tr>
             <td>${esc(t.name)}</td>
             <td>${t.enabled ? tag('开放', 'green') : tag('不开放', 'gray')}</td>
@@ -591,7 +591,7 @@ function codeDetail(c) {
     <h4 style="margin:18px 0 10px;font-size:14px">已注册代理（${c.reg_count}）</h4>
     ${agentRows ? `<div class="table-wrap"><table>
         <thead><tr><th>ID</th><th>代理账号</th><th>名称</th><th>状态</th><th>注册时间</th></tr></thead>
-        <tbody>${agentRows}</tbody></table></div>` : '<p style="color:#9ca3af;font-size:13px">还没有代理用这个码注册</p>'}`,
+        <tbody>${agentRows}</tbody></table></div>` : '<p style="color:var(--text-faint);font-size:13px">还没有代理用这个码注册</p>'}`,
     [{ text: '复制激活码', cls: 'ghost', act: () => copyText(c.code).then(() => toast('已复制')) },
      { text: '关闭', cls: '', act: closeModal }], 'wide');
 }
@@ -638,11 +638,11 @@ async function renderRecharge(c, st) {
             <td><b>${esc(x.spec_text)}</b></td>
             <td>${x.used_count} / ${x.max_uses}${x.left_uses > 0
                 ? ` <span style="color:#16a34a;font-size:12px">剩 ${x.left_uses}</span>`
-                : ' <span style="color:#9ca3af;font-size:12px">已用完</span>'}</td>
+                : ' <span style="color:var(--text-faint);font-size:12px">已用完</span>'}</td>
             <td style="font-size:12px">${esc(x.expire_text)}</td>
             <td>${statusTag(x.status, { 1: ['可用', 'green'], 0: ['已停用', 'gray'] })}</td>
             <td style="font-size:12px">${x.last_agent_name ? esc(x.last_agent_name) : '-'}
-                ${x.last_used_at_text ? `<div style="color:#9ca3af">${esc(x.last_used_at_text)}</div>` : ''}</td>
+                ${x.last_used_at_text ? `<div style="color:var(--text-faint)">${esc(x.last_used_at_text)}</div>` : ''}</td>
             <td style="white-space:nowrap">
                 <button class="btn ghost sm" data-act="copy" data-code="${esc(x.code)}">复制</button>
                 <button class="btn ghost sm" data-act="toggle" data-id="${x.id}">${x.status === 1 ? '停用' : '启用'}</button>
@@ -926,7 +926,7 @@ function showRechargeCodes(codes) {
             成功生成 <b>${codes.length}</b> 张充值卡密，请复制后发给代理商。
         </div>
         <div class="code-box">${codes.map(esc).join('\n')}</div>
-        <p style="margin-top:10px;color:#6b7280;font-size:13px">
+        <p style="margin-top:10px;color:var(--text-faint);font-size:13px">
             代理商登录 <code>/agent/</code> → <b>充值卡密</b> 输入卡密即可兑换。
         </p>`,
         [{ text: '复制全部', cls: 'ghost', act: () => copyText(codes.join('\n')).then(() => toast('已复制')) },

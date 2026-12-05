@@ -95,8 +95,7 @@ export async function apiDownload(action, data = {}, fallbackName = 'export.txt'
     const m = cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
     const name = m ? decodeURIComponent(m[1]) : fallbackName;
     const blob = await r.blob();
-    // 把响应头一并交给调用方：导出类接口用 X-Export-* 告知是否被截断
-    return { blob, name, headers: r.headers };
+    return { blob, name };
 }
 
 export async function login(username, password, captcha, totp) {

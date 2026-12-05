@@ -5,7 +5,6 @@
  * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
  * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
  */
-
 /**
  * admin action: login
  */
@@ -18,7 +17,21 @@ if ($username === '' || $password === '') {
 }
 
 // 图形验证码：答案在拉图时写入 session，一次性消费
-if (!Captcha::verify((string) Util::get($input, 'captcha', ''))) {
+//
+// 例外（两步验证补码）：密码与验证码都已通过、服务端只是要求补 TOTP 时，
+// 验证码已在上一轮被消费掉，前端不可能拿到新答案。这里允许同一会话、
+// 同一账号在 180 秒内凭会话凭证直接提交动态码。
+// 安全边界：不开新口子——密码仍要重新校验（AdminAuth::login），
+// 仍然受 RateLimit::hit(10 次/5 分钟) 与账号失败计数约束。
+if (session_status() === PHP_SESSION_NONE) {
+    @session_start();
+}
+$totpPending = $_SESSION['nb_totp_pending'] ?? null;
+$totpGrace   = is_array($totpPending)
+    && (string) ($totpPending['u'] ?? '') === $username
+    && (time() - (int) ($totpPending['t'] ?? 0)) <= 180;
+
+if (!$totpGrace && !Captcha::verify((string) Util::get($input, 'captcha', ''))) {
     Response::error(1002, '验证码错误或已过期');
 }
 
@@ -51,6 +64,14 @@ $r = AdminAuth::login($username, $password, $totp);
 // code=2006 只是"请补一个动态验证码"，不是一次失败的登录尝试：
 // 不写失败日志、也不计入 IP 爆破计数，否则正常登录会平白多一条失败记录。
 $isNeedTotp = (int) $r['code'] === 2006;
+
+// 记/清补码凭证：2006 要补码、2007 补错码，都保留放行窗口给用户重试；
+// 其余结果（密码错、锁定、成功）一律清掉，避免凭证被复用。
+if ((int) $r['code'] === 2006 || (int) $r['code'] === 2007) {
+    $_SESSION['nb_totp_pending'] = ['u' => $username, 't' => time()];
+} else {
+    unset($_SESSION['nb_totp_pending']);
+}
 
 if (!$isNeedTotp) {
     Logger::log('admin_login', $r['ok'] ? 1 : 0, $r['msg'], ['username' => $username]);

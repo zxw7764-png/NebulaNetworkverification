@@ -72,10 +72,6 @@ async function render() {
                 <button class="btn bulk-hide success" id="swNew">+ 新增软件</button>
             </div>
         </div>
-        <p class="muted" style="margin:4px 0 16px;padding:10px 14px;background:var(--bg);border:1px solid var(--border-soft);border-radius:10px;font-size:12.5px;line-height:1.8">
-            客户端请求外层携带 <code>app_key</code> 识别软件；通信采用 3.1 协议（ECDH 握手 + AES-256-GCM 会话信封），客户端不持有静态通信密钥。
-            卡密 / 代理商 / 版本发布 / 账号均按软件隔离 —— 1 软件的激活码与账号无法在 2 软件使用。
-        </p>
         <div class="table-wrap">
             <table>
                 <thead><tr>

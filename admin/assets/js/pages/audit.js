@@ -31,7 +31,7 @@ async function render() {
             <td><b>${esc(a.admin_name || '-')}</b></td>
             <td>${tag(a.action_text || a.action, 'purple')}</td>
             <td>${esc(a.target_text || '-')}</td>
-            <td style="color:#6b7280">${esc(a.summary || '')}</td>
+            <td style="color:var(--text-faint)">${esc(a.summary || '')}</td>
             <td class="mono">${esc(a.ip || '')}</td>
             <td>${a.has_diff ? `<button class="btn ghost sm" data-act="diff" data-id="${a.id}">变更明细</button>` : '-'}</td>
         </tr>`).join('');
@@ -109,7 +109,7 @@ async function showDiff(id) {
     const changes = d.changes || [];
     const rows = changes.map(ch => `
         <tr>
-            <td><b>${esc(ch.label || ch.field)}</b><div style="font-size:11.5px;color:#9ca3af">${esc(ch.field)}</div></td>
+            <td><b>${esc(ch.label || ch.field)}</b><div style="font-size:11.5px;color:var(--text-faint)">${esc(ch.field)}</div></td>
             <td class="diff-old">${esc(ch.old === null || ch.old === undefined || ch.old === '' ? '（空）' : ch.old)}</td>
             <td class="diff-new">${esc(ch.new === null || ch.new === undefined || ch.new === '' ? '（空）' : ch.new)}</td>
         </tr>`).join('');
@@ -128,6 +128,6 @@ async function showDiff(id) {
     <div class="table-wrap"><table class="diff-table">
         <thead><tr><th>字段</th><th>修改前</th><th>修改后</th></tr></thead>
         <tbody>${rows}</tbody>
-    </table></div>` : '<p style="color:#6b7280">本次操作无字段级变更记录。</p>'}`,
+    </table></div>` : '<p style="color:var(--text-faint)">本次操作无字段级变更记录。</p>'}`,
     [{ text: '关闭', cls: '', act: closeModal }], 'wide');
 }

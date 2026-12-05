@@ -18,31 +18,38 @@
    ====================================================================== */
 
 :root {
-    --primary: #6366f1;
-    --primary-strong: #4f46e5;
-    --primary-light: #818cf8;
-    --primary-bg: #eef1fe;
-    --primary-border: #cdd4fb;
-    --success: #10b981;
-    --warning: #f59e0b;
-    --danger: #ef4444;
-    --text: #1f2937;
-    --text-sub: #6b7280;
-    --text-faint: #9aa1af;
-    --border: #e8eaf1;
-    --border-soft: #f0f2f7;
-    --bg: #f6f7fb;
-    --card: #ffffff;
-    --hover-wash: #f7f8fd;
-    --border-strong: #dfe3ee;
-    --btn-hover-bg: #4f46e5;
-    --input-bg: #ffffff;
-    --th-bg: #f8f9fc;
-    --topbar-bg: rgba(255,255,255,.86);
-    --login-bg: rgba(255,255,255,.86);
-    --login-border: rgba(255,255,255,.75);
-    --chart-grid: #eef0f4;
-    --primary-rgb: 99, 102, 241;
+    /* 主色：ContiNew / Arco Design 蓝 */
+    --primary: #165DFF;
+    --primary-strong: #0E42D2;
+    --primary-light: #4080FF;
+    --primary-bg: #E8F3FF;
+    --primary-border: #BEDAFF;
+    --success: #00B42A;
+    --warning: #FF7D00;
+    --danger: #F53F3F;
+    /* 中性色阶：t1 主文 / t2 次文 / t3 弱文 / t4 禁用 */
+    --text: #1D2129;
+    --text-sub: #4E5969;
+    --text-faint: #86909C;
+    --text-disabled: #C9CDD4;
+    --border: #E5E6EB;
+    --border-soft: #F2F3F5;
+    --border-strong: #C9CDD4;
+    --bg: #F7F8FA;
+    --card: #FFFFFF;
+    --hover-wash: #F7F8FA;
+    --btn-hover-bg: #0E42D2;
+    --input-bg: #FFFFFF;
+    --th-bg: #F7F8FA;
+    --topbar-bg: rgba(255,255,255,.88);
+    --login-bg: rgba(255,255,255,.92);
+    --login-border: rgba(229,230,235,.9);
+    --chart-grid: #F2F3F5;
+    --primary-rgb: 22, 93, 255;
+    /* 侧边栏 */
+    --sidebar-w: 232px;
+    --sidebar-w-mini: 64px;
+    --ease-out: cubic-bezier(.4, 0, .2, 1);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -53,27 +60,503 @@ body {
 }
 button, input, select, textarea { font-family: inherit; font-size: inherit; outline: none; }
 
-/* ============ 登录页 ============ */
+/* ============ 登录页（按 nebula-login-admin.html 重构） ============
+   全部选择器限定在 #loginPage 内：后台主应用与登录页同处一个文档，
+   参考稿里的 .field / .step / .ic / .ck 等通用名若不加作用域，
+   会直接污染 42 个后台页面的样式。 */
 #loginPage {
-    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    /* 登录页独立设计令牌，取值与参考稿一致，不跟随后台主题变量 */
+    --lp-primary: #165DFF; --lp-primary-2: #4080FF; --lp-primary-bg: #E8F0FF;
+    --lp-green: #00B42A; --lp-red: #F53F3F; --lp-red-bg: #FFECE8;
+    --lp-bg: #F5F7FA; --lp-panel: #FFFFFF; --lp-panel-2: #F7F8FA;
+    --lp-bd: #E5E6EB; --lp-bd-2: #F2F3F5;
+    --lp-t1: #1D2129; --lp-t2: #4E5969; --lp-t3: #86909C; --lp-t4: #C9CDD4;
+    --lp-navy: #0A1020;
+
+    position: fixed; inset: 0; z-index: 4000; overflow: auto;
+    background: var(--lp-bg); color: var(--lp-t1);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+html[data-theme="dark"] #loginPage {
+    /* 与后台石墨 + 亮蓝同一套令牌，避免登录页和主界面两张皮 */
+    --lp-primary: #4C8DFF; --lp-primary-2: #7FB2FF; --lp-primary-bg: rgba(76,141,255,.16);
+    --lp-green: #3DD68C; --lp-red: #F76B6B; --lp-red-bg: rgba(247,107,107,.14);
+    --lp-bg: #141518; --lp-panel: #1D1F22; --lp-panel-2: #26282C;
+    --lp-bd: #33363B; --lp-bd-2: #2A2C31;
+    --lp-t1: #E7E8EB; --lp-t2: #A0A4AC; --lp-t3: #838890; --lp-t4: #54585E;
+    --lp-navy: #0B0C0F;
+}
+#loginPage button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+#loginPage input { font: inherit; color: inherit; }
+#loginPage a { color: inherit; text-decoration: none; }
+#loginPage h1, #loginPage h2, #loginPage p { margin: 0; }
+#loginPage .ic {
+    width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    flex: none; display: block;
+}
+
+/* ============ 骨架 ============ */
+#loginPage .lg { display: flex; flex: 1; width: 100%; min-height: 100vh; min-height: 100dvh; }
+
+/* ============ 左侧品牌区 ============ */
+#loginPage .brand-panel {
+    position: relative; width: 46%; max-width: 660px; min-width: 420px; flex: none; overflow: hidden;
+    background: var(--lp-navy); color: #fff; display: flex; flex-direction: column;
+    padding: 36px 48px 28px; isolation: isolate;
+}
+#loginPage .brand-panel::before {
+    content: ""; position: absolute; inset: -30% -10% auto -10%; height: 120%;
     background:
-        radial-gradient(900px 480px at 12% -6%, rgba(99,102,241,.14), transparent 60%),
-        radial-gradient(760px 420px at 96% 8%, rgba(14,165,183,.12), transparent 55%),
-        linear-gradient(160deg, #fafbff 0%, #eef1fb 100%);
-    padding: 20px;
+        radial-gradient(560px 380px at 18% 8%, rgba(22,93,255,.55), transparent 62%),
+        radial-gradient(460px 340px at 88% 30%, rgba(114,46,209,.42), transparent 66%),
+        radial-gradient(520px 420px at 40% 108%, rgba(15,198,194,.20), transparent 64%);
+    z-index: -2;
+    animation: lpGlowDrift 24s ease-in-out infinite alternate;
 }
-.login-box {
-    background: var(--login-bg); backdrop-filter: blur(14px);
-    border: 1px solid var(--login-border);
-    border-radius: 20px; padding: 40px; width: 100%; max-width: 400px;
-    box-shadow: 0 18px 50px rgba(31,41,55,.09);
+#loginPage .brand-panel::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; opacity: .16;
+    background-image: linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px);
+    background-size: 52px 52px;
+    -webkit-mask-image: radial-gradient(70% 60% at 40% 30%, #000 20%, transparent 78%);
+    mask-image: radial-gradient(70% 60% at 40% 30%, #000 20%, transparent 78%);
+    animation: lpGridDrift 22s linear infinite;
 }
-.login-box h1 { font-size: 24px; margin-bottom: 6px; color: var(--text); }
-.login-box .sub { color: var(--text-sub); font-size: 13px; margin-bottom: 28px; }
-.login-box .logo {
-    width: 56px; height: 56px; border-radius: 15px; margin-bottom: 20px;
-    object-fit: cover; display: block;
-    box-shadow: 0 8px 22px rgba(99,102,241,.28);
+#loginPage .bp-top { display: flex; align-items: center; gap: 11px; margin-bottom: auto; }
+#loginPage .bp-logo {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    /* 用站点真实 logo：底色改成半透明玻璃片，避免紫蓝渐变和蓝色盾牌撞色 */
+    background: rgba(255,255,255,.10); font-weight: 700; font-size: 16px; color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 22px rgba(22,93,255,.32);
+    flex: none; object-fit: cover;
+    animation: lpLogoIn .72s cubic-bezier(.2,.8,.25,1.12) .04s both;
+}
+#loginPage .bp-name { font-size: 15px; font-weight: 600; letter-spacing: .2px; }
+#loginPage .bp-name span {
+    display: block; font-size: 11.5px; font-weight: 400;
+    color: rgba(255,255,255,.55); letter-spacing: .6px; margin-top: 1px;
+}
+#loginPage .bp-main { max-width: 430px; margin: auto 0; }
+#loginPage .bp-kicker {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 11px;
+    letter-spacing: 1.6px; color: rgba(255,255,255,.55); margin-bottom: 20px; text-transform: uppercase;
+}
+#loginPage .bp-kicker i { width: 22px; height: 1px; background: rgba(255,255,255,.4); display: block; }
+#loginPage .bp-main h1 { font-size: 32px; line-height: 1.32; font-weight: 600; letter-spacing: .5px; }
+#loginPage .bp-main h1 em {
+    font-style: normal;
+    background: linear-gradient(96deg, #7DA8FF, #B69BFF 40%, #6FE3DE 70%, #7DA8FF);
+    background-size: 220% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: lpShimmer 11s ease-in-out infinite;
+}
+#loginPage .bp-sub {
+    margin-top: 14px; font-size: 13.5px; line-height: 1.8;
+    color: rgba(255,255,255,.6); max-width: 400px;
+}
+#loginPage .bp-feats {
+    list-style: none; margin: 30px 0 0; padding: 0;
+    display: flex; flex-direction: column; gap: 14px; max-width: 400px;
+}
+#loginPage .bp-feats li { display: flex; gap: 11px; align-items: flex-start; }
+#loginPage .bp-feats .fi {
+    width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.10); color: #9DC0FF;
+}
+#loginPage .bp-feats .fi .ic { width: 15px; height: 15px; }
+#loginPage .bp-feats b { display: block; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.92); }
+#loginPage .bp-feats span { font-size: 12px; color: rgba(255,255,255,.48); line-height: 1.6; }
+#loginPage .bp-metrics {
+    display: flex; gap: 34px; margin: 34px 0 auto; padding-top: 22px;
+    border-top: 1px solid rgba(255,255,255,.10); max-width: 400px;
+}
+#loginPage .bp-metrics div span { display: block; font-size: 11px; color: rgba(255,255,255,.45); letter-spacing: .4px; }
+#loginPage .bp-metrics div b {
+    font-size: 19px; font-weight: 600; letter-spacing: .3px; font-variant-numeric: tabular-nums;
+}
+#loginPage .bp-metrics div b i {
+    font-style: normal; font-size: 11.5px; font-weight: 400;
+    color: rgba(255,255,255,.45); margin-left: 3px;
+}
+#loginPage .bp-foot {
+    margin-top: 26px; display: flex; justify-content: space-between;
+    font-size: 11.5px; color: rgba(255,255,255,.32); letter-spacing: .3px;
+}
+#loginPage .bp-art {
+    position: absolute; right: -70px; top: 46%; width: 360px; height: 360px;
+    opacity: .5; z-index: -1; pointer-events: none;
+    animation: lpArtFloat 16s ease-in-out infinite alternate;
+}
+
+/* ============ 右侧表单区 ============ */
+#loginPage .form-panel {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    position: relative; padding: 24px 32px 22px;
+}
+#loginPage .fp-top { display: flex; justify-content: flex-end; gap: 6px; }
+#loginPage .icon-btn {
+    width: 34px; height: 34px; border-radius: 7px; display: grid; place-items: center;
+    color: var(--lp-t3); transition: .15s;
+}
+#loginPage .icon-btn:hover { background: var(--lp-panel-2); color: var(--lp-t1); }
+#loginPage .icon-btn .ic { width: 17px; height: 17px; }
+
+#loginPage .login-wrap { margin: auto; width: 100%; max-width: 372px; padding: 8px 0 24px; }
+#loginPage .lc-head { margin-bottom: 22px; }
+#loginPage .lc-head h2 { font-size: 23px; font-weight: 600; letter-spacing: .3px; }
+#loginPage .lc-head p { margin-top: 7px; font-size: 13px; color: var(--lp-t3); }
+#loginPage .lc-head p b { color: var(--lp-t2); font-weight: 500; }
+
+#loginPage .field { margin-bottom: 15px; }
+#loginPage .field > label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12.5px; color: var(--lp-t2); margin-bottom: 7px;
+}
+#loginPage .field > label a { font-size: 12px; color: var(--lp-primary); font-weight: 400; }
+#loginPage .field > label a:hover { text-decoration: underline; }
+#loginPage .ctl { position: relative; display: flex; align-items: center; }
+#loginPage .ctl > .ic:first-child {
+    position: absolute; left: 12px; width: 16px; height: 16px;
+    color: var(--lp-t4); pointer-events: none; transition: .15s;
+}
+#loginPage .ctl input {
+    width: 100%; height: 40px; border: 1px solid var(--lp-bd); border-radius: 8px;
+    background: var(--lp-panel); padding: 0 40px 0 37px; font-size: 13.5px;
+    outline: none; transition: .16s;
+}
+#loginPage .ctl input::placeholder { color: var(--lp-t4); }
+#loginPage .ctl input:hover { border-color: var(--lp-t4); }
+#loginPage .ctl input:focus { border-color: var(--lp-primary); box-shadow: 0 0 0 3px var(--lp-primary-bg); }
+#loginPage .ctl:focus-within > .ic:first-child { color: var(--lp-primary); }
+/* 自动填充时浏览器会刷成黄底，盖回页面配色 */
+#loginPage .ctl input:-webkit-autofill,
+#loginPage .ctl input:-webkit-autofill:hover,
+#loginPage .ctl input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--lp-t1);
+    -webkit-box-shadow: inset 0 0 0 1000px var(--lp-panel);
+    caret-color: var(--lp-t1);
+    transition: background-color 9999s ease-out;
+}
+#loginPage .ctl .suffix {
+    position: absolute; right: 6px; width: 28px; height: 28px; border-radius: 6px;
+    display: grid; place-items: center; color: var(--lp-t3);
+}
+#loginPage .ctl .suffix:hover { background: var(--lp-panel-2); color: var(--lp-t1); }
+#loginPage .ctl .suffix .ic { width: 16px; height: 16px; }
+#loginPage .ctl.err input { border-color: var(--lp-red); box-shadow: 0 0 0 3px var(--lp-red-bg); }
+
+#loginPage .cap-row { display: flex; gap: 10px; }
+#loginPage .cap-row .ctl { flex: 1; min-width: 0; }
+/* 服务端验证码是 126x42 PNG：容器取同比例 120x40，等比缩放不裁边 */
+#loginPage .cap-img {
+    width: 120px; height: 40px; flex: none; border-radius: 8px; border: 1px solid var(--lp-bd);
+    background: var(--lp-panel-2); overflow: hidden; cursor: pointer; position: relative;
+}
+#loginPage .cap-img:hover { border-color: var(--lp-primary); }
+#loginPage .cap-img img { display: block; width: 100%; height: 100%; object-fit: fill; }
+#loginPage .cap-img .cap-refresh {
+    position: absolute; inset: 0; display: grid; place-items: center; color: transparent;
+    background: rgba(22,93,255,.06); opacity: 0; transition: .15s;
+}
+#loginPage .cap-img:hover .cap-refresh { opacity: 1; color: var(--lp-primary); background: rgba(22,93,255,.10); }
+#loginPage .cap-img .cap-refresh .ic { width: 18px; height: 18px; }
+
+#loginPage .form-row {
+    display: flex; align-items: center; justify-content: space-between; margin: -2px 0 18px;
+}
+#loginPage .ck-wrap {
+    display: flex; align-items: center; gap: 7px; font-size: 12.5px;
+    color: var(--lp-t2); cursor: pointer; user-select: none;
+}
+#loginPage .ck {
+    appearance: none; -webkit-appearance: none; width: 15px; height: 15px;
+    border: 1.5px solid var(--lp-bd); border-radius: 4px; background: var(--lp-panel);
+    position: relative; cursor: pointer; transition: .15s; flex: none; margin: 0;
+}
+#loginPage .ck:hover { border-color: var(--lp-primary); }
+#loginPage .ck:checked { background: var(--lp-primary); border-color: var(--lp-primary); }
+#loginPage .ck:checked::after {
+    content: ""; position: absolute; left: 3.5px; top: .5px; width: 4px; height: 8px;
+    border: 1.5px solid #fff; border-top: 0; border-left: 0; transform: rotate(45deg);
+}
+
+#loginPage .lc-error {
+    display: none; align-items: flex-start; gap: 8px; margin: 0 0 14px; padding: 9px 11px;
+    border-radius: 6px; background: var(--lp-red-bg); color: var(--lp-red);
+    font-size: 12.5px; line-height: 1.5;
+}
+#loginPage .lc-error.show { display: flex; }
+#loginPage .lc-error .ic { width: 15px; height: 15px; margin-top: 1px; flex: none; }
+
+#loginPage .btn-login {
+    position: relative; overflow: hidden; width: 100%; height: 42px; border-radius: 8px;
+    background: var(--lp-primary); color: #fff; font-size: 14px; font-weight: 500;
+    letter-spacing: .3px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 6px 18px rgba(22,93,255,.28); transition: .16s;
+}
+#loginPage .btn-login:hover {
+    background: var(--lp-primary-2); box-shadow: 0 8px 22px rgba(22,93,255,.34); transform: translateY(-1px);
+}
+#loginPage .btn-login:active { transform: translateY(0); }
+#loginPage .btn-login[disabled] { opacity: .72; cursor: not-allowed; transform: none; box-shadow: none; }
+#loginPage .btn-login::after {
+    content: ""; position: absolute; top: 0; left: 0; width: 40%; height: 100%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent);
+    transform: translateX(-130%); opacity: 0;
+    animation: lpSweep 1.5s cubic-bezier(.4,0,.2,1) 1s 1 both;
+}
+#loginPage .spin {
+    width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: lpSpin .7s linear infinite;
+}
+
+#loginPage .lc-foot { margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--lp-t3); }
+#loginPage .lc-foot a { color: var(--lp-t2); font-weight: 500; cursor: pointer; }
+#loginPage .lc-foot a:hover { color: var(--lp-primary); }
+
+/* ---- 登录页轻量对话框（帮助 / 联系技术支持） ---- */
+#loginPage .lg-dlg {
+    position: fixed; inset: 0; z-index: 60; padding: 20px;
+    display: flex; align-items: center; justify-content: center;
+}
+#loginPage .lg-dlg[hidden] { display: none; }
+#loginPage .lg-dlg-mask {
+    position: absolute; inset: 0; background: rgba(10,16,32,.52);
+    backdrop-filter: blur(3px); animation: lpFadeIn .18s ease both;
+}
+#loginPage .lg-dlg-card {
+    position: relative; width: 100%; max-width: 404px;
+    background: var(--lp-panel); border: 1px solid var(--lp-bd-2); border-radius: 12px;
+    box-shadow: 0 18px 48px rgba(10,16,32,.24);
+    animation: lpDlgIn .26s cubic-bezier(.22,.68,.24,1) both;
+}
+/* 卡片接收初始焦点（把焦点圈进对话框），自身不画焦点环 */
+#loginPage .lg-dlg-card:focus { outline: none; }
+#loginPage .lg-dlg-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px 0;
+}
+#loginPage .lg-dlg-head h3 { font-size: 15px; font-weight: 600; color: var(--lp-t1); letter-spacing: -.1px; }
+#loginPage .lg-dlg-x {
+    width: 28px; height: 28px; border: 0; border-radius: 6px; background: none;
+    color: var(--lp-t3); font-size: 19px; line-height: 1; cursor: pointer;
+    display: grid; place-items: center; transition: .15s;
+}
+#loginPage .lg-dlg-x:hover { background: var(--lp-panel-2); color: var(--lp-t1); }
+/* 打开弹窗时脚本会把焦点给关闭按钮；去掉默认焦点环，改用更轻的底色提示，
+   否则一进弹窗右上角就挂一个蓝框，看着像报错 */
+#loginPage .lg-dlg-x:focus { outline: none; background: var(--lp-panel-2); }
+#loginPage .lg-dlg-x:focus-visible { outline: 2px solid var(--lp-primary); outline-offset: 1px; }
+#loginPage .lg-dlg-body { padding: 12px 20px 2px; font-size: 13px; line-height: 1.75; color: var(--lp-t2); }
+#loginPage .lg-dlg-body p { margin: 0 0 12px; }
+#loginPage .lg-dlg-body b { color: var(--lp-t1); font-weight: 600; }
+#loginPage .lg-dlg-body code {
+    padding: 1px 5px; border-radius: 4px; background: var(--lp-panel-2);
+    font-family: Consolas, Monaco, monospace; font-size: 12px; color: var(--lp-t1);
+}
+#loginPage .repo-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+#loginPage .repo-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border: 1px solid var(--lp-bd-2); border-radius: 8px; text-decoration: none;
+    transition: border-color .15s, background .15s;
+}
+#loginPage .repo-item:hover { border-color: var(--lp-primary); background: var(--lp-primary-bg); }
+#loginPage .repo-item > .ic { width: 16px; height: 16px; flex: none; color: var(--lp-t3); }
+#loginPage .repo-item:hover > .ic { color: var(--lp-primary); }
+#loginPage .repo-item .rt { min-width: 0; }
+#loginPage .repo-item b { display: block; font-size: 12.5px; font-weight: 600; color: var(--lp-t1); line-height: 1.5; }
+#loginPage .repo-item span {
+    display: block; font-size: 11.5px; color: var(--lp-t3); line-height: 1.5;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#loginPage .lg-dlg-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px 18px; }
+
+/* 长正文（隐私政策 / 服务条款）：对话框加高并让正文自己滚，底部按钮始终可见 */
+#loginPage .lg-dlg-card.long { max-width: 520px; }
+#loginPage .lg-dlg-card.long .lg-dlg-body {
+    max-height: min(62vh, 500px); overflow-y: auto; padding-right: 14px;
+    overscroll-behavior: contain;
+    /* 滚动条常显：正文被截断时，没有滚动条会让人以为内容丢了 */
+    scrollbar-width: thin;
+    scrollbar-color: var(--lp-bd) transparent;
+}
+#loginPage .lg-dlg-card.long .lg-dlg-body::-webkit-scrollbar { width: 6px; }
+#loginPage .lg-dlg-card.long .lg-dlg-body::-webkit-scrollbar-track { background: transparent; }
+#loginPage .lg-dlg-card.long .lg-dlg-body::-webkit-scrollbar-thumb {
+    background: var(--lp-bd); border-radius: 3px;
+}
+#loginPage .lg-dlg-card.long .lg-dlg-body::-webkit-scrollbar-thumb:hover {
+    background: var(--lp-t4);
+}
+/* 底部渐隐：正文还有下文时给个「能往下滚」的视觉线索。
+   Chromium 的滚动条是覆盖式的，不滚不显示，只靠滚动条用户会以为内容到此为止。 */
+#loginPage .dlg-fade {
+    position: absolute; left: 1px; right: 1px; bottom: 62px; height: 34px;
+    pointer-events: none; opacity: 1; transition: opacity .18s;
+    background: linear-gradient(to top, var(--lp-panel), transparent);
+    border-radius: 0 0 12px 12px;
+}
+#loginPage .dlg-fade.off { opacity: 0; }
+#loginPage .lg-dlg-body h4 {
+    margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--lp-t1);
+}
+#loginPage .lg-dlg-body h4:first-child { margin-top: 2px; }
+#loginPage .lg-dlg-body ul { margin: 0 0 12px; padding-left: 18px; }
+#loginPage .lg-dlg-body li { margin-bottom: 5px; }
+#loginPage .lg-dlg-body .dlg-note {
+    margin: 0 0 12px; padding: 9px 12px; border-radius: 8px;
+    background: var(--lp-panel-2); font-size: 12px; color: var(--lp-t3); line-height: 1.65;
+}
+#loginPage .lg-dlg-body .dlg-meta {
+    font-size: 12px; color: var(--lp-t3); margin-bottom: 12px;
+}
+/* 系统状态面板 */
+#loginPage .st-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+#loginPage .st-row {
+    display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+    border: 1px solid var(--lp-bd-2); border-radius: 8px; font-size: 12.5px;
+}
+#loginPage .st-row .dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--lp-t4);
+}
+/* 状态类挂在行上（.st-row.ok），不是圆点自己身上 */
+#loginPage .st-row.ok   .dot { background: #00B42A; }
+#loginPage .st-row.warn .dot { background: #FF7D00; }
+#loginPage .st-row.err  .dot { background: #F53F3F; }
+#loginPage .st-row.ok   .nm  { color: var(--lp-t1); }
+#loginPage .st-row.err  .nm  { color: #F53F3F; }
+#loginPage .st-row .nm { flex: 1; min-width: 0; color: var(--lp-t1); }
+#loginPage .st-row .vl { color: var(--lp-t3); font-size: 12px; white-space: nowrap; }
+#loginPage .st-row.busy .dot { animation: lpPulse 1s ease-in-out infinite; }
+@keyframes lpPulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+#loginPage .lg-dlg-btn {
+    height: 34px; padding: 0 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--lp-bd); background: var(--lp-panel); color: var(--lp-t2);
+    font-size: 13px; font-weight: 500; transition: .15s;
+}
+#loginPage .lg-dlg-btn:hover { border-color: var(--lp-primary); color: var(--lp-primary); }
+@keyframes lpFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lpDlgIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+#loginPage.dlg-open { overflow: hidden; }
+#loginPage .fp-note {
+    margin-top: 26px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 11.5px; color: var(--lp-t4);
+}
+#loginPage .fp-note .ic { width: 13px; height: 13px; }
+#loginPage .fp-bottom {
+    display: flex; justify-content: center; gap: 18px; font-size: 11.5px;
+    color: var(--lp-t4); padding-top: 10px;
+}
+#loginPage .fp-bottom a:hover { color: var(--lp-t2); }
+
+/* ============ 两步验证 / 成功态 ============ */
+#loginPage .step { display: none; animation: lpFadeUp .28s ease; }
+#loginPage .step.on { display: block; }
+#loginPage .otp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+#loginPage .otp-back {
+    width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center;
+    color: var(--lp-t3); margin-left: -6px;
+}
+#loginPage .otp-back:hover { background: var(--lp-panel-2); color: var(--lp-t1); }
+#loginPage .otp-back .ic { width: 16px; height: 16px; }
+#loginPage .otp-title { font-size: 20px; font-weight: 600; }
+#loginPage .otp-desc { margin: 8px 0 20px; font-size: 13px; color: var(--lp-t3); line-height: 1.7; }
+#loginPage .otp-desc b { color: var(--lp-t2); font-weight: 500; }
+#loginPage .otp-boxes { display: flex; gap: 9px; margin-bottom: 10px; }
+#loginPage .otp-boxes input {
+    width: 100%; height: 50px; border: 1px solid var(--lp-bd); border-radius: 8px;
+    background: var(--lp-panel); text-align: center; font-size: 19px; font-weight: 600;
+    letter-spacing: .5px; outline: none; transition: .15s;
+}
+#loginPage .otp-boxes input:focus { border-color: var(--lp-primary); box-shadow: 0 0 0 3px var(--lp-primary-bg); }
+#loginPage .otp-boxes input.filled { border-color: var(--lp-primary); background: var(--lp-primary-bg); }
+#loginPage .otp-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--lp-t3); margin: 10px 0 20px;
+}
+#loginPage .otp-meta a { color: var(--lp-primary); cursor: pointer; }
+#loginPage .otp-tip { font-size: 11.5px; color: var(--lp-t4); margin-top: 14px; text-align: center; }
+#loginPage .otp-rec { margin-bottom: 10px; display: none; }
+#loginPage .otp-rec.on { display: block; }
+#loginPage .otp-rec input {
+    width: 100%; height: 44px; border: 1px solid var(--lp-bd); border-radius: 8px;
+    background: var(--lp-panel); padding: 0 13px; font-size: 14px; outline: none;
+    letter-spacing: .5px; font-family: ui-monospace, Consolas, monospace;
+}
+#loginPage .otp-rec input:focus { border-color: var(--lp-primary); box-shadow: 0 0 0 3px var(--lp-primary-bg); }
+#loginPage .otp-boxes.off { display: none; }
+
+#loginPage .ok-state { text-align: center; padding: 18px 0 6px; }
+#loginPage .ok-ring {
+    width: 62px; height: 62px; border-radius: 50%; margin: 0 auto 18px;
+    display: grid; place-items: center; background: rgba(0,180,42,.10); color: var(--lp-green);
+}
+html[data-theme="dark"] #loginPage .ok-ring { background: rgba(61,214,140,.14); }
+#loginPage .ok-ring .ic { width: 30px; height: 30px; stroke-width: 2; }
+#loginPage .ok-state h2 { font-size: 20px; font-weight: 600; }
+#loginPage .ok-state p { margin-top: 8px; font-size: 13px; color: var(--lp-t3); }
+#loginPage .ok-acts { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+#loginPage .btn-ghost {
+    width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--lp-bd);
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: 13px; color: var(--lp-t2); transition: .15s;
+}
+#loginPage .btn-ghost:hover { border-color: var(--lp-primary); color: var(--lp-primary); background: var(--lp-primary-bg); }
+#loginPage .btn-ghost .ic { width: 15px; height: 15px; }
+
+/* ============ 打开动画 ============ */
+@keyframes lpPageIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lpRiseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes lpLogoIn { from { opacity: 0; transform: scale(.8) rotate(-10deg); } to { opacity: 1; transform: none; } }
+@keyframes lpGlowDrift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(1.6%,2.2%,0) scale(1.07); } }
+@keyframes lpGridDrift { from { background-position: 0 0; } to { background-position: 52px 52px; } }
+@keyframes lpArtFloat { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-16px) rotate(5deg); } }
+@keyframes lpShimmer { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes lpSweep {
+    0% { transform: translateX(-130%); opacity: 0; }
+    12% { opacity: 1; }
+    45%,100% { transform: translateX(240%); opacity: 0; }
+}
+@keyframes lpSpin { to { transform: rotate(360deg); } }
+@keyframes lpFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lpShake {
+    10%,90% { transform: translateX(-1px); }
+    20%,80% { transform: translateX(2px); }
+    30%,50%,70% { transform: translateX(-4px); }
+    40%,60% { transform: translateX(4px); }
+}
+#loginPage .rise { opacity: 0; animation: lpRiseIn .52s cubic-bezier(.22,.68,.24,1) var(--d, 0s) both; }
+#loginPage .lg { animation: lpPageIn .45s ease both; }
+#loginPage .login-wrap.shake { animation: lpShake .42s cubic-bezier(.36,.07,.19,.97) both; }
+
+/* ============ 响应式 ============ */
+@media (max-width: 1120px) {
+    #loginPage .brand-panel { min-width: 360px; padding: 30px 34px 24px; }
+    #loginPage .bp-main h1 { font-size: 27px; }
+    #loginPage .bp-metrics { gap: 24px; }
+}
+@media (max-width: 900px) {
+    #loginPage .brand-panel { display: none; }
+    #loginPage .form-panel {
+        padding: 18px 22px;
+        background: radial-gradient(600px 320px at 50% -10%, var(--lp-primary-bg), transparent 70%);
+    }
+    #loginPage .login-wrap { max-width: 400px; }
+    #loginPage .fp-bottom { display: none; }
+}
+@media (max-width: 420px) {
+    #loginPage .form-panel { padding: 14px 16px; }
+    #loginPage .otp-boxes { gap: 7px; }
+    #loginPage .otp-boxes input { height: 46px; font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #loginPage .rise { opacity: 1; animation: none !important; }
+    #loginPage .lg, #loginPage .bp-logo, #loginPage .brand-panel::before,
+    #loginPage .brand-panel::after, #loginPage .bp-art, #loginPage .bp-main h1 em,
+    #loginPage .btn-login::after { animation: none !important; }
+    #loginPage .bp-logo { opacity: 1; }
 }
 
 
@@ -108,14 +591,14 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; outl
 }
 .field input:focus, .field select:focus, .field textarea:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(99,102,241,.13);
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.16);
 }
 /* 表格内输入框（卡类型显示名等） */
 .tinput {
     width: 100%; padding: 8px 12px; border: 1px solid var(--border);
     border-radius: 9px; transition: .18s; background: var(--input-bg); color: var(--text);
 }
-.tinput:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.13); }
+.tinput:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.16); }
 .field textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 /* 通用说明小字（卡片体内裸用的 .hint；.field/.kv 内有更具体规则时以具体规则为准） */
 .hint { font-size: 12px; color: var(--text-sub); line-height: 1.8; }
@@ -175,7 +658,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; outl
     background: var(--card); color: var(--text); font-size: 13px; transition: .18s;
 }
 .card-spec-row .csr-main select:focus,
-.card-spec-row .csr-main input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.13); }
+.card-spec-row .csr-main input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.16); }
 .card-spec-row .gc-type { flex: 0 0 150px; }
 .card-spec-row .gc-dur-wrap { display: inline-flex; gap: 6px; flex: 0 0 auto; }
 .card-spec-row .gc-dur { width: 76px; }
@@ -315,7 +798,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; outl
 .topbar .user { display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .topbar .avatar {
     width: 32px; height: 32px; border-radius: 50%;
-    background: linear-gradient(135deg, #6366f1, #14b8a6);
+    background: var(--brand-grad);
     color: #fff; display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 13px;
 }
@@ -441,7 +924,7 @@ th.col-check input, td.col-check input { width: 15px; height: 15px; cursor: poin
     accent-color: var(--primary); cursor: pointer;
 }
 .toolbar input:focus, .toolbar select:focus {
-    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.11);
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.14);
 }
 /* 批量操作下拉（工具栏右侧按钮区内，不在 .toolbar 下）——uBulkBox/gBulkBox/vBulkBox/swVerBulkBox/dBulkBox */
 /* 行内批量组：选中行后出现在工具栏中（搜索按钮之后），替代原独立批量下拉条 */
@@ -454,7 +937,7 @@ th.col-check input, td.col-check input { width: 15px; height: 15px; cursor: poin
     background: var(--input-bg); color: var(--text);
 }
 .bulk-inline select:focus {
-    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.11);
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.14);
 }
 .bulk-inline::before {
     content: "已选 " attr(data-count, "0") " 项"; font-size: 12.5px; color: var(--primary-strong); font-weight: 600; white-space: nowrap;
@@ -496,7 +979,7 @@ th.col-check input, td.col-check input { width: 15px; height: 15px; cursor: poin
 .mb-tools input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .mb-tools select:focus,
 .mb-tools input[type="number"]:focus {
-    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.11);
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.14);
 }
 .mb-tools input[type="number"]:disabled { opacity: .4; cursor: not-allowed; }
 .mini-num { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-sub); white-space: nowrap; }
@@ -545,7 +1028,7 @@ th.col-check input, td.col-check input { width: 15px; height: 15px; cursor: poin
 .modal-body table input[type="number"]:focus,
 .modal-body table select:focus {
     outline: none; border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(99,102,241,.13);
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.16);
 }
 
 /* ============ 提示 ============ */
@@ -689,49 +1172,52 @@ th.col-check input, td.col-check input { width: 15px; height: 15px; cursor: poin
    data-theme，避免深色用户看到白屏闪烁（FOUC）。
    ============================================================ */
 html[data-theme="dark"] {
-    --primary: #818cf8;
-    --primary-strong: #a5b4fc;
-    --primary-light: #93c5fd;
-    --primary-bg: rgba(99,102,241,.18);
-    --primary-border: rgba(129,140,248,.38);
-    --success: #34d399;
-    --warning: #fbbf24;
-    --danger: #f87171;
-    --text: #e5e7eb;
-    --text-sub: #9aa3b2;
-    --text-faint: #6b7280;
-    --border: #2a3040;
-    --border-soft: #232939;
-    --border-strong: #39415a;
-    --bg: #12141c;
-    --card: #1a1e2a;
-    --hover-wash: #222636;
-    --btn-hover-bg: #6366f1;
-    --input-bg: #171b26;
-    --th-bg: #1e2330;
-    --topbar-bg: rgba(18,20,28,.86);
-    --login-bg: rgba(26,30,42,.88);
+    /* 中性石墨 + Arco 亮蓝：底色/卡片走中性冷灰，主色在深底上提亮一档 */
+    --primary: #4C8DFF;
+    --primary-strong: #2F6FE4;
+    --primary-light: #7FB2FF;
+    --primary-bg: rgba(76,141,255,.16);
+    --primary-border: rgba(76,141,255,.34);
+    --success: #3DD68C;
+    --warning: #F5B544;
+    --danger: #F76B6B;
+    /* 中性色阶：三档文字 + 三档描边，明度逐级递进 */
+    --text: #E7E8EB;
+    --text-sub: #A0A4AC;
+    --text-faint: #838890;
+    --text-disabled: #4F5359;
+    --border: #33363B;
+    --border-soft: #2A2C31;
+    --border-strong: #454950;
+    --bg: #17181B;
+    --card: #1F2124;
+    --hover-wash: #26282D;
+    --btn-hover-bg: #2F6FE4;
+    --input-bg: #1A1C1F;
+    --th-bg: #232529;
+    --topbar-bg: rgba(23,24,27,.86);
+    --login-bg: rgba(31,33,36,.90);
     --login-border: rgba(255,255,255,.08);
-    --chart-grid: #262c3b;
-    --primary-rgb: 129, 140, 248;
+    --chart-grid: #2E3137;
+    --primary-rgb: 76, 141, 255;
     color-scheme: dark;
 }
 html[data-theme="dark"] #loginPage {
     background:
-        radial-gradient(900px 480px at 12% -6%, rgba(99,102,241,.20), transparent 60%),
-        radial-gradient(760px 420px at 96% 8%, rgba(20,184,166,.12), transparent 55%),
-        linear-gradient(160deg, #151824 0%, #101219 100%);
+        radial-gradient(900px 480px at 12% -6%, rgba(76,141,255,.16), transparent 60%),
+        radial-gradient(760px 420px at 96% 8%, rgba(61,214,140,.07), transparent 55%),
+        linear-gradient(160deg, #1A1B1F 0%, #121316 100%);
 }
-html[data-theme="dark"] .tag.gray   { background: #262c3b; color: #9aa3b2; }
-html[data-theme="dark"] .tag.green  { background: rgba(52,211,153,.14); color: #6ee7b7; }
-html[data-theme="dark"] .tag.red    { background: rgba(248,113,113,.14); color: #fca5a5; }
-html[data-theme="dark"] .tag.yellow { background: rgba(251,191,36,.14); color: #fcd34d; }
-html[data-theme="dark"] .tag.blue   { background: rgba(96,165,250,.14); color: #93c5fd; }
-html[data-theme="dark"] .tag.purple { background: rgba(167,139,250,.16); color: #c4b5fd; }
-html[data-theme="dark"] .diff-old { color: #fca5a5; background: rgba(248,113,113,.10); }
-html[data-theme="dark"] .diff-new { color: #6ee7b7; background: rgba(52,211,153,.10); }
-html[data-theme="dark"] .code-box.reply-box { background: rgba(16,185,129,.10); color: #6ee7b7; }
-html[data-theme="dark"] .shot-thumb .thumb-bad { color: #fca5a5; }
+html[data-theme="dark"] .tag.gray   { background: #2A2C31; color: #A0A4AC; }
+html[data-theme="dark"] .tag.green  { background: rgba(61,214,140,.14); color: #6FE7AE; }
+html[data-theme="dark"] .tag.red    { background: rgba(247,107,107,.14); color: #FF9B96; }
+html[data-theme="dark"] .tag.yellow { background: rgba(245,181,68,.14); color: #F7CD78; }
+html[data-theme="dark"] .tag.blue   { background: rgba(76,141,255,.16); color: #8FBAFF; }
+html[data-theme="dark"] .tag.purple { background: rgba(154,120,255,.15); color: #C0A9FF; }
+html[data-theme="dark"] .diff-old { color: #FF9B96; background: rgba(247,107,107,.10); }
+html[data-theme="dark"] .diff-new { color: #6FE7AE; background: rgba(61,214,140,.10); }
+html[data-theme="dark"] .code-box.reply-box { background: rgba(61,214,140,.10); color: #6FE7AE; }
+html[data-theme="dark"] .shot-thumb .thumb-bad { color: #FF9B96; }
 
 /* ============================================================
    Bootstrap Icons 适配（assets/icons/bootstrap-icons.min.css）
@@ -836,8 +1322,8 @@ html[data-theme="dark"] {
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .30);
     --shadow-2: 0 8px 24px rgba(0, 0, 0, .40);
     --shadow-3: 0 24px 70px rgba(0, 0, 0, .55);
-    --focus-ring: 0 0 0 3px rgba(129, 140, 248, .30);
-    --text-hint: #7d8698;
+    --focus-ring: 0 0 0 3px rgba(76, 141, 255, .32);
+    --text-hint: #858A92;
 }
 
 /* ---- 2) 全局可见焦点（修复原先 outline:none 造成的键盘失焦） ---- */

@@ -67,7 +67,7 @@ async function render() {
             <td class="mono" style="font-size:12px">${esc(x.used_at)}</td>
             <td>${esc(x.expire_text)}</td>
             <td style="white-space:nowrap">${x.is_ext
-                ? (x.status === 0 ? `<button class="btn danger sm" data-act="del" data-id="${x.id}">删除</button>` : '<span style="color:#94a3b8">—</span>')
+                ? (x.status === 0 ? `<button class="btn danger sm" data-act="del" data-id="${x.id}">删除</button>` : '<span style="color:var(--text-faint)">—</span>')
                 : `
                 <button class="btn ghost sm" data-act="detail" data-id="${x.id}">详情</button>
                 ${x.status === 0 ? `<button class="btn ghost sm" data-act="edit" data-id="${x.id}">编辑</button>` : ''}
