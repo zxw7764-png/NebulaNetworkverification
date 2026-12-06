@@ -45,6 +45,7 @@ $list = array_map(function ($b) use ($groupNames) {
         'unused_count'=> (int) $b['count'] - (int) $b['used_count'],
         'admin_id'    => (int) $b['admin_id'],
         'created_at'  => Util::date((int) $b['created_at']),
+        'created_ts'  => (int) $b['created_at'],
     ];
 }, $rows);
 

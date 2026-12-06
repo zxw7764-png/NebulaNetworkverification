@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
  * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
  */
+
 /**
  * admin action: login
  */
@@ -74,7 +75,13 @@ if ((int) $r['code'] === 2006 || (int) $r['code'] === 2007) {
 }
 
 if (!$isNeedTotp) {
-    Logger::log('admin_login', $r['ok'] ? 1 : 0, $r['msg'], ['username' => $username]);
+    // 日志只在这里写一次。AdminAuth::login() 不再自己落库（否则一次登录
+    // 会出现两条 admin_login）。$r['log_msg'] 是业务层给的详细原因
+    // （如「密码错误（第 3 次）」），不返回给前端，避免账号枚举。
+    Logger::log('admin_login', $r['ok'] ? 1 : 0, (string) ($r['log_msg'] ?? $r['msg']), [
+        'admin_id' => (int) ($r['data']['admin']['id'] ?? 0),
+        'username' => $username,
+    ]);
 }
 
 if (!$r['ok']) {

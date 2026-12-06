@@ -57,15 +57,59 @@ $list = array_map(function ($b) use ($now) {
         'admin_name' => $b['admin_name'] ?? '-',
         'permanent'  => $expire === 0,
         'expire_at'  => $expire === 0 ? '' : Util::date($expire),
+        'expire_ts'  => $expire,
         'active'     => $expire === 0 || $expire > $now,
         'created_at' => Util::date((int) $b['created_at']),
+        'created_ts' => (int) $b['created_at'],
     ];
 }, $rows);
+
+// 概览（顶部统计条）：与列表同一套租户过滤，口径保持一致
+$overview = [];
+try {
+    $ow = ['1=1'];
+    $op = [];
+    $swScope = Tenant::softwareScope($admin);
+    if ($swScope !== null) {
+        if (!$swScope) {
+            $ow[] = '1=0';
+        } else {
+            $ph = [];
+            foreach (array_values($swScope) as $i => $id) {
+                $ph[] = ':ovSw' . $i;
+                $op['ovSw' . $i] = $id;
+            }
+            $ow[] = 'EXISTS (SELECT 1 FROM ' . Database::t('devices') . ' d'
+                . ' JOIN ' . Database::t('users') . ' u ON u.id = d.user_id'
+                . ' WHERE d.machine_id = b.machine_id AND u.software_id IN (' . implode(',', $ph) . '))';
+        }
+    }
+    $oWhere = ' WHERE ' . implode(' AND ', $ow);
+
+    $overview = [
+        'active'    => (int) Database::value(
+            'SELECT COUNT(*) FROM ' . Database::t('device_bans') . ' b' . $oWhere
+            . ' AND (b.expire_at = 0 OR b.expire_at > ?)',
+            array_merge($op, [$now])
+        ),
+        'permanent' => (int) Database::value(
+            'SELECT COUNT(*) FROM ' . Database::t('device_bans') . ' b' . $oWhere . ' AND b.expire_at = 0',
+            $op
+        ),
+        'expired'   => (int) Database::value(
+            'SELECT COUNT(*) FROM ' . Database::t('device_bans') . ' b' . $oWhere . ' AND b.expire_at > 0 AND b.expire_at <= ?',
+            array_merge($op, [$now])
+        ),
+    ];
+} catch (Throwable $e) {
+    $overview = [];
+}
 
 Response::ok([
     'total' => $total,
     'page'  => $page,
     'size'  => $size,
     'pages' => (int) ceil($total / $size),
+    'overview' => $overview,
     'list'  => $list,
 ]);

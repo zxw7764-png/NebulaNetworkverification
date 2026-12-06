@@ -33,6 +33,18 @@ if ($softwareId > 0) {
     $params[] = $softwareId;
 }
 
+// 风险等级 / 会话状态筛选（前端 tab 内的两个下拉）
+$level  = strtoupper(trim((string) ($requestData['level'] ?? '')));
+$status = strtoupper(trim((string) ($requestData['status'] ?? '')));
+if (in_array($level, ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'], true)) {
+    $base .= ' AND s.rt_risk_level = ?';
+    $params[] = $level;
+}
+if (in_array($status, ['RISK', 'BLOCKED'], true)) {
+    $base .= ' AND s.rt_status = ?';
+    $params[] = $status;
+}
+
 [$total, $rows] = Database::paginate($base, $params, $page, $size, 's.rt_risk_score DESC, s.last_active DESC');
 
 Response::ok([

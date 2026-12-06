@@ -118,6 +118,8 @@ try {
         'target_version'  => $targetVer,
         'target_build'    => $targetBuild,
         'has_hash'        => $analysis['has_hash'],
+        'has_base'        => $analysis['has_base'] ?? false,
+        'base_matched'    => $analysis['base_matched'] ?? 0,
         'counts'          => [
             'entries'   => $analysis['entries'],
             'modified'  => count($analysis['modified']),

@@ -64,6 +64,51 @@ for ($i = 6; $i >= 0; $i--) {
     ];
 }
 
+// ------------------------------------------------------------------
+// 环比（与昨日对比）：概览卡副标题要显示「较昨日 +3.2%」这类趋势。
+// 昨日 = 今天 00:00 往前推 24 小时。任一指标昨日为 0 时不做百分比
+// （除零无意义），只给绝对增量，由前端决定怎么展示。
+// ------------------------------------------------------------------
+$yStart = $today - 86400;
+$yEnd   = $today;
+
+$yUser = (int) Database::value(
+    'SELECT COUNT(*) FROM ' . Database::t('users') . ' WHERE created_at >= ? AND created_at < ?',
+    [$yStart, $yEnd]
+);
+$yCardUsed = (int) Database::value(
+    'SELECT COUNT(*) FROM ' . Database::t('cards') . ' WHERE used_at >= ? AND used_at < ?',
+    [$yStart, $yEnd]
+);
+$yApi = (int) Database::value(
+    'SELECT IFNULL(SUM(call_count),0) FROM ' . Database::t('api_stats') . ' WHERE stat_date = ?',
+    [date('Y-m-d', $yStart)]
+);
+$yApiFail = (int) Database::value(
+    'SELECT IFNULL(SUM(fail_count),0) FROM ' . Database::t('api_stats') . ' WHERE stat_date = ?',
+    [date('Y-m-d', $yStart)]
+);
+
+/** 环比：返回 [今日, 昨日, 变化百分比|null] */
+$delta = static function (int $cur, int $prev): array {
+    if ($prev <= 0) {
+        return [$cur, $prev, null];
+    }
+    return [$cur, $prev, round(($cur - $prev) / $prev * 100, 1)];
+};
+
+$stat['compare'] = [
+    'user_today'     => $delta((int) $stat['user_today'], $yUser),
+    'card_used_today'=> $delta((int) $stat['card_used_today'], $yCardUsed),
+    'api_today'      => $delta((int) $stat['api_today'], $yApi),
+    'api_fail_today' => $delta((int) $stat['api_fail_today'], $yApiFail),
+];
+
+// 今日调用失败率（卡片副标题要用；总调用为 0 时记 0）
+$stat['api_fail_rate'] = (int) $stat['api_today'] > 0
+    ? round((int) $stat['api_fail_today'] / (int) $stat['api_today'] * 100, 2)
+    : 0.0;
+
 // 最近日志
 $recentLogs = Database::all(
     'SELECT action, result, message, username, ip, created_at

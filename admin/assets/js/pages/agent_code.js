@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
 import { loading, empty, esc, tag, statusTag, copyText } from '../core/util.js';
+import { dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, pager, bindPager,
          createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
@@ -27,7 +21,22 @@ let rcLastList = [];
 function modeTag(mode) {
     const map = { 1: ['张数额度', 'blue'], 2: ['余额计费', 'purple'], 3: ['不限量', 'gray'] };
     const m = map[mode] || ['未知', 'gray'];
-    return tag(m[0], m[1]);
+    return dotag(m[0], m[1]);
+}
+
+/** 激活码 / 充值卡密：等宽胶囊 + 点击复制 */
+function codeCell(code) {
+    return `<span class="code-pill code-copy" data-copy="${esc(code)}"
+        title="点击复制：${esc(code)}">${esc(code)}</span>`;
+}
+
+/** 次数用量：已用 / 上限 + 剩余提示 */
+function usesCell(x) {
+    const left = x.left_uses || 0;
+    return `<span class="dev-cell" title="已用 ${x.used_count} / 上限 ${x.max_uses}">
+        <b>${x.used_count}</b><span class="dev-sep">/</span><span class="dev-max">${x.max_uses}</span>
+        ${left > 0 ? dotag('剩 ' + left, 'green') : dotag('已用完', 'gray')}
+    </span>`;
 }
 
 
@@ -39,8 +48,9 @@ function specCell(c) {
         const grp  = t.group_name ? ` → ${t.group_name}` : '';
         return `${t.name} ${spec}${grp}`;
     });
-    return parts.length ? `<span style="font-size:12px">${esc(parts.join(' · '))}</span>`
-                        : '<span style="color:var(--text-faint);font-size:12px">未开放任何类型</span>';
+    return parts.length
+        ? `<span class="quota-detail">${esc(parts.join(' · '))}</span>`
+        : '<span style="color:var(--text-faint);font-size:12px">未开放任何类型</span>';
 }
 
 
@@ -101,60 +111,83 @@ async function renderCodes(c, st) {
     const rows = d.list.map(x => `
         <tr>
             ${rowCheckBox(x.id)}
-            <td class="mono"><b>${esc(x.code)}</b></td>
-            <td>${esc(x.nickname || '-')}</td>
+            <td>${codeCell(x.code)}</td>
+            <td><span style="display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.nickname || '')}">${esc(x.nickname || '-')}</span></td>
             <td>${modeTag(x.charge_mode)}</td>
             <td>
                 ${specCell(x)}
-                <div style="font-size:12px;color:var(--text-faint);margin-top:3px">
+                <span class="quota-detail">
                     兜底：${x.group_name ? esc(x.group_name) : '不换组'} · ${x.max_devices} 设备 ·
                     ${x.can_void ? '可作废' : '不可作废'} ·
                     ${x.charge_mode === 2 && x.init_balance > 0
-                        ? `<span style="color:#7c3aed">赠予 ¥${esc(x.init_balance_text)}</span> · ` : ''}
+                        ? `<span style="color:var(--tg-purple-fg)">赠予 ¥${esc(x.init_balance_text)}</span> · ` : ''}
                     前缀：${x.card_prefix ? `<b class="mono">${esc(x.card_prefix)}</b>` : '代理自填'}
-                </div>
+                </span>
             </td>
-            <td>${x.used_count} / ${x.max_uses}${x.left_uses > 0 ? ` <span style="color:#16a34a;font-size:12px">剩 ${x.left_uses}</span>` : ' <span style="color:var(--text-faint);font-size:12px">已用完</span>'}</td>
-            <td style="font-size:12px">${esc(x.expire_text)}</td>
-            <td>${statusTag(x.status, { 1: ['可用', 'green'], 0: ['已停用', 'gray'] })}</td>
+            <td>${usesCell(x)}</td>
+            <td style="font-size:12.5px">${x.expire_text === '永久'
+                ? dotag('永久', 'purple')
+                : `<span title="${esc(x.expire_text)}">${esc(String(x.expire_text).slice(0, 10))}</span>`}</td>
+            <td>${dotag(x.status === 1 ? '可用' : '已停用', x.status === 1 ? 'green' : 'gray')}</td>
             <td>
                 ${x.reg_count > 0
-                    ? `<span data-act="detail" data-id="${x.id}" style="color:var(--primary-strong);cursor:pointer">${x.reg_count} 个</span>`
+                    ? `<span class="link-btn" data-act="detail" data-id="${x.id}">${x.reg_count} 个</span>`
                     : '<span style="color:var(--text-faint)">0</span>'}
             </td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="detail" data-id="${x.id}">详情</button>
-                <button class="btn ghost sm" data-act="copy" data-code="${esc(x.code)}">复制</button>
-                <button class="btn ghost sm" data-act="edit" data-id="${x.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${x.id}">${x.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${x.id}">删除</button>
+            <td class="act-links">
+                <button class="link-btn" data-act="detail" data-id="${x.id}">详情</button>
+                <button class="link-btn" data-act="copy" data-code="${esc(x.code)}">复制</button>
+                <button class="link-btn" data-act="edit" data-id="${x.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${x.id}">${x.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${x.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const acActive = d.list.filter(x => x.status === 1).length;
+    const acReg = d.list.reduce((n, x) => n + (x.reg_count || 0), 0);
+    const acLeft = d.list.reduce((n, x) => n + Math.max(0, x.left_uses || 0), 0);
+    const acSum = summaryBar([
+        { label: '激活码总数', value: d.total, icon: 'bi-ticket-perforated', color: 'blue' },
+        { label: '本页可用', value: acActive, icon: 'bi-check2-circle', color: 'green' },
+        { label: '已注册代理', value: acReg, icon: 'bi-person-check', color: 'cyan' },
+        { label: '剩余可用次数', value: acLeft, icon: 'bi-arrow-repeat', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-ticket-perforated"></i>代理商激活码</h1>
+            <p>${PAGE_DESC.agent_code_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="acBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="acBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="acBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="acNew"><i class="bi bi-plus-lg"></i>生成激活码</button>
+        </div>
+    </div>
+
     ${tabBar(st)}
+    ${acSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>注册激活码</h3>
-            <div class="acts">
-                <span id="acBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="acBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="acBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <input id="acKw" placeholder="搜索激活码 / 名称 / 备注" value="${esc(st.keyword)}">
-                    <select id="acStatus">
-                        <option value="">全部状态</option>
-                        <option value="1" ${st.status === '1' ? 'selected' : ''}>可用</option>
-                        <option value="0" ${st.status === '0' ? 'selected' : ''}>已停用</option>
-                    </select>
-                    <button class="btn" id="acSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="acNew">+ 生成激活码</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="acKw">关键词</label>
+                <input id="acKw" placeholder="搜索激活码 / 名称 / 备注" value="${esc(st.keyword)}">
+                <label for="acStatus">状态</label>
+                <select id="acStatus">
+                    <option value="">全部状态</option>
+                    <option value="1" ${st.status === '1' ? 'selected' : ''}>可用</option>
+                    <option value="0" ${st.status === '0' ? 'selected' : ''}>已停用</option>
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="acSearch">搜索</button>
             </div>
         </div>
 
@@ -633,52 +666,74 @@ async function renderRecharge(c, st) {
     const rows = d.list.map(x => `
         <tr>
             ${rowCheckBox(x.id)}
-            <td class="mono"><b>${esc(x.code)}</b></td>
-            <td>${x.kind === 1 ? tag('余额充值', 'purple') : tag('张数额度', 'blue')}</td>
+            <td>${codeCell(x.code)}</td>
+            <td>${dotag(x.kind === 1 ? '余额充值' : '张数额度', x.kind === 1 ? 'purple' : 'blue')}</td>
             <td><b>${esc(x.spec_text)}</b></td>
-            <td>${x.used_count} / ${x.max_uses}${x.left_uses > 0
-                ? ` <span style="color:#16a34a;font-size:12px">剩 ${x.left_uses}</span>`
-                : ' <span style="color:var(--text-faint);font-size:12px">已用完</span>'}</td>
-            <td style="font-size:12px">${esc(x.expire_text)}</td>
-            <td>${statusTag(x.status, { 1: ['可用', 'green'], 0: ['已停用', 'gray'] })}</td>
-            <td style="font-size:12px">${x.last_agent_name ? esc(x.last_agent_name) : '-'}
-                ${x.last_used_at_text ? `<div style="color:var(--text-faint)">${esc(x.last_used_at_text)}</div>` : ''}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="copy" data-code="${esc(x.code)}">复制</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${x.id}">${x.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${x.id}">删除</button>
+            <td>${usesCell(x)}</td>
+            <td style="font-size:12.5px">${x.expire_text === '永久'
+                ? dotag('永久', 'purple')
+                : `<span title="${esc(x.expire_text)}">${esc(String(x.expire_text).slice(0, 10))}</span>`}</td>
+            <td>${dotag(x.status === 1 ? '可用' : '已停用', x.status === 1 ? 'green' : 'gray')}</td>
+            <td style="font-size:12.5px">${x.last_agent_name ? esc(x.last_agent_name) : '<span style="color:var(--text-faint)">-</span>'}
+                ${x.last_used_at_text ? `<small class="row-sub">${esc(relTime(x.last_used_at_ts || x.last_used_at_text))}</small>` : ''}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="copy" data-code="${esc(x.code)}">复制</button>
+                <button class="link-btn" data-act="toggle" data-id="${x.id}">${x.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${x.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const rcBal = d.list.filter(x => x.kind === 1).length;
+    const rcQuota = d.list.filter(x => x.kind !== 1).length;
+    const rcLeft = d.list.reduce((n, x) => n + Math.max(0, x.left_uses || 0), 0);
+    const rcSum = summaryBar([
+        { label: '充值卡密总数', value: d.total, icon: 'bi-cash-coin', color: 'blue' },
+        { label: '余额充值', value: rcBal, icon: 'bi-wallet2', color: 'purple' },
+        { label: '张数额度', value: rcQuota, icon: 'bi-stack', color: 'cyan' },
+        { label: '剩余可兑换', value: rcLeft, icon: 'bi-arrow-repeat', color: 'green' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-cash-coin"></i>代理商充值卡密</h1>
+            <p>${PAGE_DESC.agent_code_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="rcBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="rcBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="rcBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="rcNew"><i class="bi bi-plus-lg"></i>生成充值卡密</button>
+        </div>
+    </div>
+
     ${tabBar(st)}
+    ${rcSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>充值卡密</h3>
-            <div class="acts">
-                <span id="rcBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="rcBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="rcBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <input id="rcKw" placeholder="搜索卡密 / 备注" value="${esc(st.keyword || '')}">
-                    <select id="rcKind">
-                        <option value="">全部类型</option>
-                        <option value="1" ${st.kind === '1' ? 'selected' : ''}>余额充值</option>
-                        <option value="2" ${st.kind === '2' ? 'selected' : ''}>张数额度</option>
-                    </select>
-                    <select id="rcStatus">
-                        <option value="">全部状态</option>
-                        <option value="1" ${st.status === '1' ? 'selected' : ''}>可用</option>
-                        <option value="0" ${st.status === '0' ? 'selected' : ''}>已停用</option>
-                    </select>
-                    <button class="btn" id="rcSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="rcNew">+ 生成充值卡密</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="rcKw">关键词</label>
+                <input id="rcKw" placeholder="搜索卡密 / 备注" value="${esc(st.keyword || '')}">
+                <label for="rcKind">类型</label>
+                <select id="rcKind">
+                    <option value="">全部类型</option>
+                    <option value="1" ${st.kind === '1' ? 'selected' : ''}>余额充值</option>
+                    <option value="2" ${st.kind === '2' ? 'selected' : ''}>张数额度</option>
+                </select>
+                <label for="rcStatus">状态</label>
+                <select id="rcStatus">
+                    <option value="">全部状态</option>
+                    <option value="1" ${st.status === '1' ? 'selected' : ''}>可用</option>
+                    <option value="0" ${st.status === '0' ? 'selected' : ''}>已停用</option>
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="rcSearch">搜索</button>
             </div>
         </div>
 

@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 (function () {
     'use strict';
 
@@ -1286,9 +1279,13 @@
         $$('#sellerGrid [data-seller-contact]').forEach(function (b) {
             b.onclick = function () {
                 var id = parseInt(b.dataset.sellerContact, 10);
-                var s = (SITE.sellers || []).find(function (x) { return x.id === id; });
+                // 商家列表注入在 RT.sellers（见 web/index.php 的 $runtime），
+                // 不在 RT.site 里 —— 之前写成 SITE.sellers 恒为 undefined，
+                // 点「联系商家」直接 return，表现就是「点了没反应」。
+                var list = RT.sellers || [];
+                var s = list.find(function (x) { return x.id === id; });
                 if (!s) { return; }
-                openContact('「' + s.name + '」联系方式：', s.contact);
+                openContact('「' + s.name + '」联系方式：', s.contact || '');
             };
         });
     }
@@ -1322,32 +1319,71 @@
     }
 
     function openContact(tip, contact) {
+        contact = String(contact || '').trim();
         var box = $('#contactModal');
-        if (!box) { toast(tip + contact, 'info', 4200); return; }
+
+        // 没有弹窗容器时退回 toast —— 但网址/邮箱要能点，toast 里点不了，
+        // 所以这种情况下直接跳转/唤起邮件客户端。
+        if (!box) {
+            if (/^https?:\/\//i.test(contact)) {
+                window.open(contact, '_blank', 'noopener');
+                return;
+            }
+            if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(contact)) {
+                window.location.href = 'mailto:' + contact;
+                return;
+            }
+            toast(tip + contact, 'info', 4200);
+            return;
+        }
+
         $('#contactTip').textContent = tip;
         var body = $('#contactBody');
 
-        if (/^https?:\/\//i.test(contact)) {
-            body.innerHTML = '<a href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' + esc(contact) + '</a>';
+        if (contact === '') {
+            body.innerHTML = '<span class="contact-empty">商家暂未填写联系方式</span>';
+        } else if (/^https?:\/\//i.test(contact)) {
+            // 完整网址：既给可点链接，也给「打开」按钮 —— 用户填官网门户时
+            // 光显示一串 URL 容易以为点不动（截图反馈的正是这个）。
+            body.innerHTML =
+                '<a class="contact-link" href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' +
+                    esc(contact) +
+                '</a>' +
+                '<a class="btn primary sm" href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' +
+                    '<i class="bi bi-box-arrow-up-right"></i>打开链接' +
+                '</a>' +
+                '<button class="btn ghost xs" type="button" id="contactCopy">复制链接</button>';
+            bindContactCopy(contact);
         } else if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(contact)) {
-            body.innerHTML = '<a href="mailto:' + esc(contact) + '">' + esc(contact) + '</a>';
+            body.innerHTML =
+                '<a class="contact-link" href="mailto:' + esc(contact) + '">' + esc(contact) + '</a>' +
+                '<a class="btn primary sm" href="mailto:' + esc(contact) + '">' +
+                    '<i class="bi bi-envelope"></i>发邮件' +
+                '</a>' +
+                '<button class="btn ghost xs" type="button" id="contactCopy">复制邮箱</button>';
+            bindContactCopy(contact);
         } else {
+            // QQ / 微信 / 手机号等纯文本：只能复制
             body.innerHTML = '<code class="contact-code">' + esc(contact) + '</code>' +
                 '<button class="btn ghost xs" type="button" id="contactCopy">复制</button>';
-            var cp = $('#contactCopy');
-            if (cp) {
-                cp.onclick = function () {
-                    if (navigator.clipboard) {
-                        navigator.clipboard.writeText(contact).then(function () {
-                            toast('已复制到剪贴板', 'ok', 1800);
-                        }).catch(function () { toast('复制失败，请手动选中复制', 'err'); });
-                    } else {
-                        toast('请手动选中复制', 'info');
-                    }
-                };
-            }
+            bindContactCopy(contact);
         }
         box.hidden = false;
+    }
+
+    /** 联系方式复制（网址 / 邮箱 / 纯文本共用） */
+    function bindContactCopy(text) {
+        var cp = $('#contactCopy');
+        if (!cp) { return; }
+        cp.onclick = function () {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(function () {
+                    toast('已复制到剪贴板', 'ok', 1800);
+                }).catch(function () { toast('复制失败，请手动选中复制', 'err'); });
+            } else {
+                toast('请手动选中复制', 'info');
+            }
+        };
     }
 
     function closeContact() {

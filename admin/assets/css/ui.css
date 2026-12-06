@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 /* ======================================================================
    Nebula 管理后台 · UI v3（按 nebula-admin-v3 设计稿 1:1 落地）
    ----------------------------------------------------------------------
@@ -43,15 +36,24 @@
 
     /* 品牌渐变（侧栏 logo / 头像），深浅色各自取值 */
     --brand-grad: linear-gradient(135deg, #165DFF, #4080FF);
-    /* 状态标签（相当于原型里的 .chip） */
-    --tg-gray-bg: #F2F3F5;   --tg-gray-fg: #86909C;
-    --tg-blue-bg: #E8F3FF;   --tg-blue-fg: #165DFF;
-    --tg-green-bg: #E8FFEA;  --tg-green-fg: #00B42A;
-    --tg-red-bg: #FFECE8;    --tg-red-fg: #F53F3F;
-    --tg-yellow-bg: #FFFCE8; --tg-yellow-fg: #B37B00;
-    --tg-orange-bg: #FFF7E8; --tg-orange-fg: #FF7D00;
-    --tg-purple-bg: #F5E8FF; --tg-purple-fg: #722ED1;
-    --tg-cyan-bg: #E8FFFB;   --tg-cyan-fg: #0FC6C2;
+    /* 状态标签（相当于原型里的 .chip）
+       2026-12-06 提饱和：原配色是 Arco 的「淡底浅字」，一排标签看下来灰蒙蒙的。
+       这里保持底色仍是浅调（不刺眼、不抢正文），但把底色饱和度拉高、字色压深，
+       让「在线 / 已上报 / 无风险」在扫读时能一眼分开。 */
+    --tg-gray-bg: #F2F3F5;   --tg-gray-fg: #6B7280;
+    --tg-blue-bg: #DCEBFF;   --tg-blue-fg: #0E4FD1;
+    --tg-green-bg: #D6FBE0;  --tg-green-fg: #00923A;
+    --tg-red-bg: #FFE1DB;    --tg-red-fg: #E02B20;
+    --tg-yellow-bg: #FFF5CC; --tg-yellow-fg: #9A6B00;
+    --tg-orange-bg: #FFEBD6; --tg-orange-fg: #D96400;
+    --tg-purple-bg: #EEE2FF; --tg-purple-fg: #6415C9;
+    --tg-cyan-bg: #D9FBF7;   --tg-cyan-fg: #00968F;
+
+    /* 警示条（设备页指纹风险 / 未上报提示）：琥珀底 + 同色描边 + 深棕字 */
+    --warn-wash: #FFF8E1;
+    --warn-line: #FFD98A;
+    --warn-fg: #7A4E00;
+    --warn-btn-bd: #F5C265;
 }
 
 html[data-theme="dark"] {
@@ -79,15 +81,21 @@ html[data-theme="dark"] {
     --primary-bg: rgba(76, 141, 255, .14);
     --primary-border: rgba(76, 141, 255, .40);
     --primary-rgb: 76, 141, 255;
-    /* 状态标签：石墨底上的低饱和高对比组合 */
-    --tg-gray-bg: #2A2C31;   --tg-gray-fg: #A0A4AC;
-    --tg-blue-bg: rgba(76, 141, 255, .16);  --tg-blue-fg: #8FBAFF;
-    --tg-green-bg: rgba(61, 214, 140, .14); --tg-green-fg: #6FE7AE;
-    --tg-red-bg: rgba(247, 107, 107, .14);  --tg-red-fg: #FF9B96;
-    --tg-yellow-bg: rgba(245, 181, 68, .14);--tg-yellow-fg: #F7CD78;
-    --tg-orange-bg: rgba(255, 150, 60, .14);--tg-orange-fg: #FFAE6B;
-    --tg-purple-bg: rgba(154, 120, 255, .15);--tg-purple-fg: #C0A9FF;
-    --tg-cyan-bg: rgba(45, 212, 205, .13);  --tg-cyan-fg: #4FE0DA;
+    /* 状态标签：石墨底上同样提饱和 —— 底色加深、字色提亮，避免一片灰 */
+    --tg-gray-bg: #33363D;   --tg-gray-fg: #B6BBC4;
+    --tg-blue-bg: rgba(76, 141, 255, .24);  --tg-blue-fg: #9CC4FF;
+    --tg-green-bg: rgba(52, 211, 133, .22); --tg-green-fg: #6BF0A8;
+    --tg-red-bg: rgba(255, 92, 92, .24);    --tg-red-fg: #FF9E9A;
+    --tg-yellow-bg: rgba(250, 190, 60, .24);--tg-yellow-fg: #FFD770;
+    --tg-orange-bg: rgba(255, 150, 60, .24);--tg-orange-fg: #FFB877;
+    --tg-purple-bg: rgba(160, 120, 255, .26);--tg-purple-fg: #C9B4FF;
+    --tg-cyan-bg: rgba(45, 212, 205, .22);  --tg-cyan-fg: #5CEBE3;
+
+    /* 警示条：深色下保留琥珀识别度，字提亮 */
+    --warn-wash: rgba(245, 181, 68, .14);
+    --warn-line: rgba(245, 181, 68, .40);
+    --warn-fg: #FFD98A;
+    --warn-btn-bd: rgba(245, 181, 68, .48);
 
     /* 深色下的细节补丁（下面用到的都是深色专属色） */
     --dark-hairline: rgba(255, 255, 255, .06);
@@ -185,6 +193,15 @@ html[data-theme="dark"] {
 }
 .m-item:hover { background: var(--hover-wash); color: var(--text); }
 .m-item.active { background: var(--primary-bg); color: var(--primary); font-weight: 500; }
+/* 顶级页面的选中态与子菜单统一：同样是「浅蓝底 + 左侧 3px 竖条」。
+   此前只有 .m-sub 有竖条，顶级页（数据大屏 / 留存复购等）只有底色，
+   两处观感不一致（截图反馈的正是这个）。 */
+.m-item.active::before {
+    content: ""; position: absolute; left: 0; top: 50%;
+    width: 3px; height: 16px; margin-top: -8px;
+    border-radius: 0 2px 2px 0; background: var(--primary);
+}
+.m-item { position: relative; }
 .m-item .m-ic { width: 18px; flex: none; display: grid; place-items: center; color: var(--text-faint); }
 .m-item .m-ic .bi { font-size: 15px; line-height: 1; }
 .m-item.active .m-ic { color: var(--primary); }
@@ -203,8 +220,11 @@ html[data-theme="dark"] {
 /* 父项本身不是页面：子项高亮时父项只加深文字，避免「父子双蓝块」 */
 .m-parent > .m-item.active { background: transparent; color: var(--text); font-weight: 500; }
 .m-parent > .m-item.active .m-ic { color: var(--text-faint); }
+/* 父项只是「容器」时不该出现选中竖条 —— 竖条只在真正的当前页面出现 */
+.m-parent > .m-item.active::before { content: none; }
 .layout.mini .m-parent > .m-item.active { background: var(--primary-bg); color: var(--primary); }
 .layout.mini .m-parent > .m-item.active .m-ic { color: var(--primary); }
+.layout.mini .m-parent > .m-item.active::before { content: ""; }
 
 .m-subs {
     display: grid; grid-template-rows: 0fr; opacity: 0; position: relative;
@@ -220,7 +240,25 @@ html[data-theme="dark"] {
     cursor: pointer; position: relative; transition: .15s;
 }
 .m-sub:hover { background: var(--hover-wash); color: var(--text); }
-.m-sub.active { color: var(--primary); background: var(--primary-bg); font-weight: 500; }
+/* 子项选中：浅蓝底 + 左侧 3px 强调条。
+   竖条位置与顶级页（.m-item.active）保持一致，都贴在菜单块左缘 ——
+   之前子项贴在 padding 内侧（left:26px），顶级页贴外缘，两者错位明显。 */
+.m-sub.active {
+    color: var(--primary);
+    background: var(--primary-bg);
+    font-weight: 600;
+}
+.m-sub.active::before {
+    content: ""; position: absolute; left: 0; top: 50%;
+    width: 3px; height: 16px; margin-top: -8px;
+    border-radius: 0 2px 2px 0; background: var(--primary);
+}
+html[data-theme="dark"] .m-sub.active {
+    color: #A9C9FF;
+    background: rgba(76, 141, 255, .22);
+}
+html[data-theme="dark"] .m-sub.active::before { background: #6EA8FF; }
+html[data-theme="dark"] .m-item.active::before { background: #6EA8FF; }
 
 /* 搜索时被过滤掉的项 */
 .m-item.is-hide, .m-parent.is-hide, .m-group.is-hide { display: none; }
@@ -568,7 +606,36 @@ html[data-theme="dark"] .tags .ptag .x:hover { background: rgba(255, 255, 255, .
     color: var(--text);
     font-variant-numeric: tabular-nums;
 }
-.stat .extra { font-size: 12.5px; color: var(--text-faint); margin: 0; }
+.stat .extra {
+    font-size: 12.5px; color: var(--text-faint); margin: 0;
+    /* 副标题可能有两三项（失败次数 / 失败率 / 环比）。用行内流式布局
+       而不是 flex —— flex 会把每个文本节点当成独立项，中文短语被拆成
+       「失败」「61」「次」三个 item，wrap 只在 item 之间换行，结果整行
+       不换行、直接被卡片右边界裁掉（截图反馈的问题）。 */
+    display: block;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* ---- 概览卡副标题里的环比趋势 ----
+   截图参考：数字后面跟一个「+3.2%」的小标签，涨绿跌红（失败次数反过来）。
+   涨跌色沿用状态令牌，不新造颜色，深浅主题自动跟随。 */
+.stat .extra b { color: var(--text-sub); font-weight: 600; }
+.stat .extra .cmp-up,
+.stat .extra .cmp-down,
+.stat .extra .cmp-warn,
+.stat .extra .cmp-flat,
+.stat .extra .cmp-dim {
+    display: inline-block;
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.stat .extra .cmp-up   { color: var(--tg-green-fg); font-weight: 600; }
+.stat .extra .cmp-down { color: var(--tg-red-fg);   font-weight: 600; }
+.stat .extra .cmp-warn { color: var(--tg-orange-fg); font-weight: 600; }
+.stat .extra .cmp-flat { color: var(--text-faint); }
+.stat .extra .cmp-dim  { color: var(--text-disabled); }
 /* ContiNew 口径：数字统一用正文色，彩色只留给右上角图标，避免「彩虹数字」的老后台观感 */
 .stat.c1 .value, .stat.c2 .value, .stat.c3 .value, .stat.c4 .value { color: var(--text); }
 
@@ -665,10 +732,14 @@ html[data-theme="dark"] .tags .ptag .x:hover { background: rgba(255, 255, 255, .
 /* 批量操作组（选中行后出现在操作区） */
 .bulk-inline {
     display: inline-flex; align-items: center; gap: 8px;
-    height: 32px; padding: 0 10px;
+    min-height: 32px; padding: 0 0 0 10px;
     border-radius: var(--ui-r-sm);
     background: var(--primary-bg);
     border: 1px solid transparent;
+    /* 让内部按钮的方角被容器圆角裁掉：否则「执行」按钮右侧会露出
+       一条容器底色的浅蓝边（按钮是 32px 高 + 8px 圆角，容器也有
+       圆角与 padding，两者曲率不一致就会在右上/右下漏出底色）。 */
+    overflow: hidden;
 }
 .bulk-inline[hidden] { display: none; }
 .bulk-inline::before {
@@ -682,6 +753,13 @@ html[data-theme="dark"] .tags .ptag .x:hover { background: rgba(255, 255, 255, .
     background: var(--card-solid);
     color: var(--text);
     font-size: 12px;
+}
+/* 批量框里的执行按钮：贴住容器右缘，圆角只留右侧，和容器融为一体 */
+.bulk-inline > .btn {
+    height: 32px;
+    margin: 0;
+    border-radius: 0 var(--ui-r-sm) var(--ui-r-sm) 0;
+    padding: 0 14px;
 }
 .bulk-hide[hidden] { display: none; }
 
@@ -1283,3 +1361,296 @@ html[data-theme="dark"] .sk-bar {
 
 /* 深色弹窗需要更重的投影，避免和遮罩糊在一起 */
 html[data-theme="dark"] .modal { box-shadow: 0 28px 72px rgba(0, 0, 0, .62); }
+
+/* ============================================================
+   设备列表页：告警条 / 用户头像 / 圆点标签 / 机器码胶囊
+   ------------------------------------------------------------------
+   这一组只服务 device_list，但类名不带页面前缀，方便其它列表页复用
+   （.dotag 已用于状态列，后续 session / card 列表也能直接套）。
+   ============================================================ */
+
+/* ---- 顶部告警条 ---- */
+.dev-alerts { display: grid; gap: 10px; margin-bottom: 16px; }
+.dev-alert {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--ui-r);
+    background: var(--warn-wash);
+    border: 1px solid var(--warn-line);
+    color: var(--warn-fg);
+    font-size: 13px; line-height: 1.65;
+}
+.dev-alert .ico { flex: none; font-size: 15px; margin-top: 2px; color: var(--warning); }
+.dev-alert .body { flex: 1; min-width: 0; }
+.dev-alert .txt { color: var(--warn-fg); }
+.dev-alert .txt b { font-weight: 600; color: var(--warn-fg); }
+.dev-alert .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.dev-alert .alert-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 21px; padding: 0 7px;
+    border-radius: 5px;
+    background: var(--card-solid);
+    border: 1px solid var(--warn-line);
+    font-size: 11.5px; color: var(--warn-fg);
+    white-space: nowrap;
+}
+.dev-alert .alert-chip b { font-weight: 600; }
+.dev-alert .alert-chip.plain { color: var(--text-faint); border-color: var(--border); background: transparent; }
+.dev-alert .alert-act { flex: none; align-self: center; }
+/* 告警条里的按钮走描边款，跟琥珀底同色系，不用默认蓝底 */
+.dev-alert .btn.ghost {
+    background: var(--card-solid);
+    border-color: var(--warn-btn-bd);
+    color: var(--warn-fg);
+    font-weight: 500;
+}
+.dev-alert .btn.ghost:hover {
+    background: var(--card-solid);
+    border-color: var(--warning);
+    color: var(--warning);
+}
+
+/* ---- 用户头像 + 名字 ---- */
+.u-cell { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.uav {
+    width: 24px; height: 24px; flex: none;
+    border-radius: 50%;
+    display: inline-grid; place-items: center;
+    color: #fff; font-size: 12px; font-weight: 600; line-height: 1;
+    letter-spacing: 0;
+    user-select: none;
+}
+.u-cell .u-name { font-weight: 500; color: var(--text); }
+.u-cell .u-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.u-cell .u-main .u-name { font-size: 13px; }
+.u-cell .u-sub {
+    font-size: 11.5px; color: var(--text-faint);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px;
+}
+
+/* ---- 概览条：页面顶部一排小统计（用户页 / 会话页 / 黑名单页） ---- */
+.sum-bar {
+    display: flex; flex-wrap: wrap; gap: 0;
+    margin-bottom: 16px;
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--ui-r);
+    overflow: hidden;
+}
+.sum-cell {
+    flex: 1 1 0; min-width: 140px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px;
+    border-right: 1px solid var(--border-soft);
+}
+.sum-cell:last-child { border-right: 0; }
+.sum-cell > .bi {
+    flex: none; width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border-radius: 8px; font-size: 15px;
+    background: var(--tg-blue-bg); color: var(--tg-blue-fg);
+}
+.sum-cell.green  > .bi { background: var(--tg-green-bg);  color: var(--tg-green-fg); }
+.sum-cell.red    > .bi { background: var(--tg-red-bg);    color: var(--tg-red-fg); }
+.sum-cell.orange > .bi { background: var(--tg-orange-bg); color: var(--tg-orange-fg); }
+.sum-cell.purple > .bi { background: var(--tg-purple-bg); color: var(--tg-purple-fg); }
+.sum-cell.cyan   > .bi { background: var(--tg-cyan-bg);   color: var(--tg-cyan-fg); }
+.sum-body { min-width: 0; }
+.sum-val {
+    font-size: 20px; font-weight: 600; line-height: 1.2;
+    color: var(--text); font-variant-numeric: tabular-nums;
+}
+.sum-lab { margin-top: 2px; font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+
+/* ---- 迷你进度条（配额 / 设备占用） ---- */
+.mini-bar {
+    display: inline-block; vertical-align: middle;
+    width: 54px; height: 5px;
+    border-radius: 3px; overflow: hidden;
+    background: var(--border-soft);
+}
+.mini-bar > i { display: block; height: 100%; border-radius: 3px; }
+
+/* ---- 用户页专用单元格 ---- */
+/* 标签下面的小字（封禁到期时间等），比另起一行 div 更省高度 */
+.row-sub { display: block; margin-top: 3px; font-size: 11px; color: var(--text-faint); line-height: 1.2; }
+
+/* 会员：圆点标签 + 到期日期，日期用弱化色，避免和标签抢注意力 */
+.vip-cell { display: inline-flex; align-items: center; gap: 6px; }
+.vip-cell small { font-size: 11.5px; color: var(--text-faint); white-space: nowrap; }
+
+/* 设备占用：3/5 + 迷你条 */
+.dev-cell { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.dev-cell b { font-weight: 600; color: var(--text); }
+.dev-cell .dev-sep { color: var(--text-disabled); margin: 0 -3px; }
+.dev-cell .dev-max { color: var(--text-faint); }
+
+/* 代理商的「未用/已用/作废」三段计数：首段绿色（还有货），其余弱化 */
+.stock-cell { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.stock-cell b.ok { color: var(--tg-green-fg); font-weight: 600; }
+.stock-cell .dim { color: var(--text-faint); }
+
+/* 额度 / 单价明细（按卡类型一行一条）：限制宽度并允许换行。
+   不限宽时「时长卡 ¥5.00（可生成 25 张）· 点数卡 …」会把这一列撑到 600px+，
+   整张表横向溢出 400px，操作列被推出可视区。 */
+.quota-detail {
+    display: block;
+    max-width: 240px;
+    font-size: 11.5px; line-height: 1.55;
+    color: var(--text-faint);
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* 客户端版本号胶囊 */.ver-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background: var(--tg-blue-bg);
+    color: var(--tg-blue-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; line-height: 1.6;
+    white-space: nowrap;
+}
+/* 明显落后于后台版本的客户端：转橙提醒（老客户端常伴随指纹未上报） */
+.ver-pill.old { background: var(--tg-orange-bg); color: var(--tg-orange-fg); }
+
+/* ---- 防护概览：左右两卡等高 ----
+   网格子项默认 stretch，但 .card 自身是块级、高度只按内容算，
+   所以要让卡片撑满行高，并让内部的 table-wrap 吃掉剩余空间、
+   空态在剩余空间里垂直居中。
+
+   两侧内容量差异很大（左边常常只有 5~6 行分布、右边十几行最近事件），
+   若让卡片跟着最长的一侧撑开，左侧会出现大片空白。这里给卡片一个
+   上限高度（60vh），两侧各自内部滚动 —— 视觉上等高、底部对齐，
+   又不会因为一侧数据多把另一侧拉出一屏空白。 */
+.rt-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+}
+.rt-pair > .card {
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(60vh);
+    min-height: 260px;
+}
+.rt-pair > .card > .card-head { flex: none; }
+.rt-pair > .card > .table-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+.rt-pair > .card > .table-wrap > table { align-self: flex-start; width: 100%; }
+.rt-pair > .card > .table-wrap > .empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+@media (max-width: 980px) {
+    .rt-pair { grid-template-columns: 1fr; }
+    .rt-pair > .card { max-height: none; }
+}
+
+/* 批量操作里的时长下拉：比普通 select 窄，避免工具栏被撑开 */
+.dur-sel { width: auto; min-width: 86px; }
+
+/* 失效行整体压暗（黑名单已过期、会话已下线） */
+.table-wrap tbody tr.row-muted td { opacity: .62; }
+.table-wrap tbody tr.row-muted:hover td { opacity: 1; }
+
+/* 留存队列表：限高 + 表头吸顶。
+   即使翻页后只有 10 行，限高也能防止「某个统计周期行数变多」时把同行的
+   复购率卡片拉得很高（grid 同行等高）。 */
+.ret-table { max-height: 420px; overflow: auto; }
+.ret-table > table { min-width: 0; }
+.ret-table thead th { position: sticky; top: 0; z-index: 1; }
+
+/* ---- 机器码 / IP 胶囊 ---- */
+.dotag {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 22px; padding: 0 8px;
+    border-radius: 6px;
+    background: var(--tg-gray-bg);
+    color: var(--tg-gray-fg);
+    font-size: 12px; font-weight: 500; line-height: 1;
+    white-space: nowrap;
+}
+.dotag::before {
+    content: ""; width: 5px; height: 5px; flex: none;
+    border-radius: 50%; background: currentColor;
+    opacity: .95;
+}
+.dotag.green  { background: var(--tg-green-bg);  color: var(--tg-green-fg); }
+.dotag.red    { background: var(--tg-red-bg);    color: var(--tg-red-fg); }
+.dotag.orange { background: var(--tg-orange-bg); color: var(--tg-orange-fg); }
+.dotag.yellow { background: var(--tg-yellow-bg); color: var(--tg-yellow-fg); }
+.dotag.blue   { background: var(--tg-blue-bg);   color: var(--tg-blue-fg); }
+.dotag.gray   { background: var(--tg-gray-bg);   color: var(--tg-gray-fg); }
+
+.risk-cell { display: inline-flex; align-items: center; gap: 4px; }
+.risk-cell .risk-more {
+    font-size: 11.5px; color: var(--text-faint);
+    padding: 0 4px; border-radius: 4px;
+    background: var(--hover-wash);
+    cursor: default;
+}
+.fp-cell:hover .dotag { filter: brightness(.96); }
+
+/* ---- 机器码 / IP 胶囊 ---- */
+.code-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--hover-wash);
+    border: 1px solid var(--border-soft);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; color: var(--text-sub);
+    white-space: nowrap;
+    max-width: 210px; overflow: hidden; text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+/* ---- 表格里的文字链操作（指纹 / 解绑 / 拉黑）---- */
+.link-btn {
+    background: none; border: 0; padding: 0;
+    color: var(--primary);
+    font-size: 12.5px; font-weight: 400;
+    cursor: pointer; white-space: nowrap;
+}
+.link-btn + .link-btn { margin-left: 10px; }
+.link-btn:hover { text-decoration: underline; }
+.link-btn.danger { color: var(--danger); }
+
+/* 操作列放 4 个以上文字链时：收紧间距，并允许换行 —— 否则「作废未用」会被
+   挤出可视区（批次页实测溢出 3px，视觉上正好把最后一个字截掉）。 */
+td.act-links { white-space: normal; }
+td.act-links .link-btn + .link-btn { margin-left: 8px; }
+td.act-links .link-btn { line-height: 1.9; }
+
+/* ---- 筛选栏：带文字的控件组 ---- */
+.toolbar > label { color: var(--text-faint); font-size: 12.5px; }
+.toolbar > label.chk {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--text-sub); cursor: pointer; font-size: 13px;
+}
+.toolbar > label.chk input { width: 15px; height: 15px; min-width: 0; padding: 0; accent-color: var(--primary); }
+/* 把「搜索 / 重置」推到最右，与截图一致 */
+.toolbar .tb-sp { flex: 1 1 auto; min-width: 8px; }
+
+/* 表格内小屏收紧：设备页列多，窄屏时机器码胶囊不再撑列 */
+@media (max-width: 1180px) {
+    .code-pill { max-width: 130px; }
+}
+
+/* 指纹详情弹窗里的组件表：限高内滚，保证下方 fp_hash 与说明不用滚动就能看到。
+   通用 .table-wrap 没有高度约束，6 个组件会把弹窗撑到 66vh 上限之外。 */
+.fp-table { max-height: 210px; overflow: auto; border: 1px solid var(--border-soft); border-radius: var(--ui-r-sm); }
+.fp-table > table { min-width: 0; }
+.fp-table thead th { position: sticky; top: 0; z-index: 1; }

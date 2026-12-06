@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 const DEFAULTS = { page: 1, size: 50, sw: '' };
@@ -33,44 +27,61 @@ async function render() {
     const rows = d.list.map(n => `
         <tr>
             ${rowCheckBox(n.id)}
-            <td>${n.id}</td>
+            <td class="mono" style="font-size:12.5px">${n.id}</td>
             <td><b>${esc(n.title)}</b></td>
-            <td>${tag(n.type_text, n.type === 4 ? 'blue' : 'gray')}</td>
-            <td>${n.software_id === 0
-                ? tag('全部软件', 'blue')
-                : `<span class="tag gray">${esc(n.software_name)}</span>`}</td>
-            <td>${n.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td>${n.sort}</td>
-            <td class="mono" style="font-size:12px">${esc(n.start_text)}</td>
-            <td class="mono" style="font-size:12px">${esc(n.end_text)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${n.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${n.id}" data-status="${n.status}">${n.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${n.id}">删除</button>
+            <td>${dotag(n.type_text, n.type === 4 ? 'blue' : 'gray')}</td>
+            <td>${n.software_id === 0 ? dotag('全部软件', 'blue') : dotag(n.software_name, 'gray')}</td>
+            <td>${n.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${n.sort}</b></td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${esc(String(n.start_text || '-').slice(0, 16))}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${n.end_text && n.end_text !== '0' && n.end_text !== '-'
+                ? esc(String(n.end_text).slice(0, 16))
+                : '<span style="color:var(--text-faint)">长期</span>'}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${n.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${n.id}" data-status="${n.status}">${n.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${n.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const nOn = d.list.filter(x => x.status === 1).length;
+    const nSum = summaryBar([
+        { label: '公告总数', value: d.total || d.list.length, icon: 'bi-megaphone', color: 'blue' },
+        { label: '本页启用', value: nOn, icon: 'bi-check2-circle', color: 'green' },
+        { label: '本页停用', value: d.list.length - nOn, icon: 'bi-pause-circle', color: 'gray' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-megaphone"></i>官网公告</h1>
+            <p>${PAGE_DESC.notice_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="nBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="nBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="nBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="nNew"><i class="bi bi-plus-lg"></i>发布公告</button>
+        </div>
+    </div>
+
+    ${nSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>官网公告</h3>
-            <div class="acts">
-                <span id="nBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="nBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="nBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <select id="nSw">
-                        <option value="">全部归属</option>
-                        ${swOpts}
-                    </select>
-                    <button class="btn" id="nSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="nNew">+ 发布公告</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="nSw">归属</label>
+                <select id="nSw">
+                    <option value="">全部归属</option>
+                    ${swOpts}
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="nSearch">搜索</button>
             </div>
         </div>
         <div class="table-wrap">

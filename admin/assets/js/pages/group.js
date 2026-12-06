@@ -1,18 +1,35 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc } from '../core/util.js';
+import { dotag, miniBar, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 register('group_list', render);
 
 let sel = null;
+
+/** 设备上限 → 宽松度标签：让「1 台 / 5 台 / 99 台」这种纯数字有个语义 */
+function deviceQuotaCell(g) {
+    const n = g.max_devices || 1;
+    const [text, color] = n <= 1 ? ['单设备', 'gray']
+        : (n <= 3 ? ['少量', 'blue'] : (n <= 10 ? ['多设备', 'cyan'] : ['不限量', 'purple']));
+    return `<span class="dev-cell"><b>${n}</b><span class="dev-max">台</span>${dotag(text, color)}</span>`;
+}
+
+/**
+ * 今日用量：原先只有「x / y」纯数字，看不出离配额还有多远。
+ * 现在带迷你进度条，超 85% 转橙、满额转红。
+ */
+function usageCell(g) {
+    if (!g.daily_quota) return '<span style="color:var(--text-faint)">不限</span>';
+    const cap = g.daily_quota * Math.max(1, g.user_count);
+    const used = g.today_calls || 0;
+    const pct = cap > 0 ? used * 100 / cap : 0;
+    return `<span class="dev-cell" title="今日 ${used} / 上限 ${cap}">
+        <b>${used}</b><span class="dev-sep">/</span><span class="dev-max">${cap}</span>
+        ${miniBar(pct, `${used}/${cap}`)}
+    </span>`;
+}
 
 async function render() {
     const c = document.getElementById('content');
@@ -24,33 +41,62 @@ async function render() {
     const rows = list.map(g => `
         <tr>
             ${g.id > 1 ? rowCheckBox(g.id) : '<td class="col-check"></td>'}
-            <td>${g.id}</td>
-            <td><b>${esc(g.name)}</b></td>
-            <td>${g.max_devices} 台</td>
-            <td>${esc(g.daily_quota_text || (g.daily_quota || '不限'))}</td>
-            <td>${g.daily_quota > 0 ? `${g.today_calls} / ${g.daily_quota * g.user_count}` : '—'}</td>
-            <td>${g.user_count}</td>
-            <td>${esc(g.remark || '-')}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${g.id}">编辑</button>
-                ${g.id > 1 ? `<button class="btn danger sm" data-act="del" data-id="${g.id}">删除</button>` : ''}
+            <td class="mono" style="font-size:12.5px">${g.id}</td>
+            <td>
+                <span class="u-cell">
+                    <span class="uav" style="background:${g.id === 1 ? 'var(--tg-gray-fg)' : 'var(--primary)'}">
+                        ${esc((g.name || '?').slice(0, 1))}
+                    </span>
+                    <span class="u-main">
+                        <b class="u-name">${esc(g.name)}</b>
+                        ${g.id === 1 ? '<small class="u-sub">系统内置 · 不可删除</small>' : ''}
+                    </span>
+                </span>
+            </td>
+            <td>${deviceQuotaCell(g)}</td>
+            <td>${g.daily_quota > 0
+                ? `<span style="font-variant-numeric:tabular-nums">${g.daily_quota}</span>
+                   <small class="row-sub" style="display:inline;margin-left:3px">次/人/天</small>`
+                : dotag('不限', 'green')}</td>
+            <td>${usageCell(g)}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${g.user_count}</b></td>
+            <td>${g.remark ? esc(g.remark) : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${g.id}">编辑</button>
+                ${g.id > 1 ? `<button class="link-btn danger" data-act="del" data-id="${g.id}">删除</button>` : ''}
             </td>
         </tr>`).join('');
 
+    // 概览：用户组数量 / 覆盖用户 / 不限配额组数
+    const totalUsers = list.reduce((s, g) => s + (g.user_count || 0), 0);
+    const unlimited = list.filter(g => !g.daily_quota).length;
+    const sum = summaryBar([
+        { label: '用户组', value: list.length, icon: 'bi-collection', color: 'blue' },
+        { label: '覆盖用户', value: totalUsers, icon: 'bi-people', color: 'green' },
+        { label: '不限配额', value: unlimited, icon: 'bi-infinity', color: 'cyan' },
+        { label: '限配额组', value: list.length - unlimited, icon: 'bi-speedometer2', color: 'orange' },
+    ]);
+
     c.innerHTML = `
-    <div class="card">
-        <div class="card-head">
-            <h3>用户组列表</h3>
-            <div class="acts">
-                <span id="gBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="gBulkOp">
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="gBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="gNew">+ 新增用户组</button>
-            </div>
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-collection"></i>用户组</h1>
+            <p>${PAGE_DESC.group_list || ''}</p>
         </div>
+        <div class="ph-acts">
+            <span id="gBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="gBulkOp">
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="gBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="gNew"><i class="bi bi-plus-lg"></i>新增用户组</button>
+        </div>
+    </div>
+
+    ${sum}
+
+    <div class="card">
         <div class="table-wrap">
             <table>
                 <thead><tr>

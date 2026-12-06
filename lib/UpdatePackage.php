@@ -323,6 +323,37 @@ class UpdatePackage
     }
 
     /**
+     * 从 manifest 提取「官方上一版基线：包内路径 => 上一版 sha256」
+     *
+     * 新包打包时用 --baseline=上一版.zip 传入基线，manifest 里的 base_hashes
+     * 记录「官方上一版这个文件长什么样」。预检时：本站文件与基线一致 →
+     * 官方正常更新（覆盖），与基线也不一致 → 客户改过（默认保留）。
+     * 没有基线的旧包返回空数组，预检退回旧行为。
+     *
+     * @return array<string,string>
+     */
+    public static function expectedBaseHashes(array $manifest): array
+    {
+        $raw = $manifest['base_hashes'] ?? null;
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach ($raw as $path => $hash) {
+            if (!is_string($path) || !is_string($hash)) {
+                continue;
+            }
+            $path = str_replace('\\', '/', ltrim($path, '/'));
+            $hash = strtolower(trim($hash));
+            if ($path === '' || !preg_match('/^[0-9a-f]{64}$/', $hash)) {
+                continue;
+            }
+            $out[$path] = $hash;
+        }
+        return $out;
+    }
+
+    /**
      * 读取包内 DELETED.txt（make_release.php diff 生成）
      *
      * 格式：以 # 开头的注释行 + 每行一个包内相对路径。
@@ -364,6 +395,8 @@ class UpdatePackage
      * @param array      $manifest 已解码的 manifest.json
      * @return array{
      *   has_hash: bool,
+     *   has_base: bool,
+     *   base_matched: int,
      *   entries: int,
      *   modified: array<int,array{path:string,packed:string,local_size:int,remote_size:int}>,
      *   overwrite: array<int,array{path:string,packed:string}>,
@@ -378,9 +411,17 @@ class UpdatePackage
         $adminNames = self::adminDirNames();
         $hashes     = self::expectedHashes($manifest);
         $hasHash    = !empty($hashes);
+        // 官方上一版基线（2026-12-05）：本站文件与基线一致即视为官方正常更新。
+        // 修复「凡与本版不同一律判为客户改动」的误报 —— 上一版更新过的文件
+        // 必然与本版不同，却被算进「你改过的」清单，客户点默认「保留本地」
+        // 会跳过官方文件，造成新旧混装（如 demo 站 filterMenu SyntaxError）。
+        $baseHashes = self::expectedBaseHashes($manifest);
+        $hasBase    = !empty($baseHashes);
 
         $res = [
             'has_hash'         => $hasHash,
+            'has_base'         => $hasBase,
+            'base_matched'     => 0,
             'entries'          => 0,
             'modified'         => [],
             'overwrite'        => [],
@@ -429,12 +470,20 @@ class UpdatePackage
 
                 $actual = @hash_file('sha256', $abs);
                 if ($actual !== false && !hash_equals($expect, strtolower($actual))) {
-                    $res['modified'][] = [
-                        'path'        => $rel,
-                        'packed'      => $packed,
-                        'local_size'  => (int) @filesize($abs),
-                        'remote_size' => $remoteSize,
-                    ];
+                    // 与新包不同：先问基线。与官方上一版一致 → 正常更新；
+                    // 与基线也不同（或无基线）→ 才是客户改动。
+                    $base = $baseHashes[$packed] ?? null;
+                    if ($base !== null && hash_equals($base, strtolower($actual))) {
+                        $res['base_matched']++;
+                        $res['overwrite'][] = ['path' => $rel, 'packed' => $packed];
+                    } else {
+                        $res['modified'][] = [
+                            'path'        => $rel,
+                            'packed'      => $packed,
+                            'local_size'  => (int) @filesize($abs),
+                            'remote_size' => $remoteSize,
+                        ];
+                    }
                 } else {
                     $res['overwrite'][] = ['path' => $rel, 'packed' => $packed];
                 }

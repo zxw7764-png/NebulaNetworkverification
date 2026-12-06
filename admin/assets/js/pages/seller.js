@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 import { bindImageUpload } from '../core/uploader.js';
 
@@ -33,51 +27,70 @@ async function render() {
     const rows = d.list.map(s => `
         <tr>
             ${rowCheckBox(s.id)}
-            <td>${s.id}</td>
-            <td style="white-space:nowrap">
-                ${s.logo
-                    ? `<img src="${esc(s.logo)}" alt="" style="width:34px;height:34px;border-radius:9px;object-fit:cover;vertical-align:middle">`
-                    : ''}
-                <b style="vertical-align:middle">${esc(s.name)}</b>
+            <td class="mono" style="font-size:12.5px">${s.id}</td>
+            <td>
+                <span class="u-cell">
+                    ${s.logo
+                        ? `<img src="${esc(s.logo)}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none">`
+                        : `<span class="uav" style="background:var(--primary)">${esc((s.name || '?').slice(0, 1))}</span>`}
+                    <b class="u-name">${esc(s.name)}</b>
+                </span>
             </td>
-            <td>${s.software_id === 0
-                ? tag('全部软件', 'blue')
-                : `<span class="tag gray">${esc(s.software_name)}</span>`}</td>
-            <td>${s.badge ? tag(s.badge, 'cyan') : '<span class="sub">-</span>'}</td>
-            <td class="sub">${esc((s.desc || '').split('\n').filter(Boolean).length)} 条要点</td>
-            <td class="sub">${esc(s.contact || '-')}</td>
-            <td>${s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer nofollow">链接</a>' : '<span class="sub">-</span>'}</td>
-            <td>${s.highlight ? tag('推荐', 'yellow') : tag('普通', 'gray')}</td>
-            <td>${s.sort}</td>
-            <td>${s.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${s.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${s.id}">${s.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${s.id}">删除</button>
+            <td>${s.software_id === 0 ? dotag('全部软件', 'blue') : dotag(s.software_name, 'gray')}</td>
+            <td>${s.badge ? dotag(s.badge, 'cyan') : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${(s.desc || '').split('\n').filter(Boolean).length} 条要点</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${esc(s.contact || '-')}</td>
+            <td>${s.url
+                ? `<a class="link-btn" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">打开</a>`
+                : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${s.highlight ? dotag('推荐', 'orange') : dotag('普通', 'gray')}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${s.sort}</b></td>
+            <td>${s.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${s.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${s.id}">${s.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${s.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const sOn = d.list.filter(x => x.status === 1).length;
+    const sSum = summaryBar([
+        { label: '商家总数', value: d.list.length, icon: 'bi-shop-window', color: 'blue' },
+        { label: '启用中', value: sOn, icon: 'bi-check2-circle', color: 'green' },
+        { label: '推荐位', value: d.list.filter(x => x.highlight).length, icon: 'bi-star', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-shop-window"></i>购买商家</h1>
+            <p>${PAGE_DESC.seller_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="sBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="sBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="sBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="sNew"><i class="bi bi-plus-lg"></i>新增商家</button>
+        </div>
+    </div>
+
+    ${sSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>购买商家</h3>
-            <div class="acts">
-                <span id="sBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="sBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="sBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <select id="sSw">
-                        <option value="">全部归属</option>
-                        ${swOpts}
-                    </select>
-                    <button class="btn" id="sSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="sNew">+ 新增商家</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="sSw">归属</label>
+                <select id="sSw">
+                    <option value="">全部归属</option>
+                    ${swOpts}
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="sSearch">搜索</button>
             </div>
         </div>
         <div class="table-wrap">

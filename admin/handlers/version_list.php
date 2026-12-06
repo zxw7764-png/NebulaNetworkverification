@@ -46,6 +46,7 @@ $list = array_map(fn($v) => [
     'force_update' => (int) $v['force_update'],
     'status'       => (int) $v['status'],
     'created_at'   => Util::date((int) $v['created_at']),
+    'created_ts'   => (int) $v['created_at'],
 ], $rows);
 
 Response::ok([

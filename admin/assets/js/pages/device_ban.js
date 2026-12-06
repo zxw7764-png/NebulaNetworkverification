@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
-import { loading, empty, esc, tag } from '../core/util.js';
+import { loading, empty, esc } from '../core/util.js';
+import { avatar, dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import {
     confirmBox, toast,
     pager, bindPager, createSelection, checkAllBox, rowCheckBox,
@@ -20,6 +14,19 @@ let sel = null;
 
 register('device_ban_list', render);
 
+/** 到期列：永久用紫色强调，限时显示剩余天数（7 天内转橙提醒「快到期了」） */
+function expireCell(x) {
+    if (x.permanent) return dotag('永久', 'purple');
+    const left = x.expire_ts ? x.expire_ts - Math.floor(Date.now() / 1000) : 0;
+    const days = Math.ceil(left / 86400);
+    if (!x.active) return dotag('已过期', 'gray', x.expire_at);
+    const color = days <= 7 ? 'orange' : 'blue';
+    return `<span class="vip-cell" title="${esc(x.expire_at)}">
+        ${dotag(days > 0 ? `剩 ${days} 天` : '即将到期', color)}
+        <small>${esc(x.expire_at)}</small>
+    </span>`;
+}
+
 async function render() {
     const st = pageState('device_ban_list', DEFAULTS);
     const c = document.getElementById('content');
@@ -30,29 +37,53 @@ async function render() {
     const d = res.data;
 
     const rows = d.list.map(x => `
-        <tr style="${x.active ? '' : 'opacity:.55'}">
+        <tr${x.active ? '' : ' class="row-muted"'}>
             ${rowCheckBox(x.id)}
-            <td>${x.id}</td>
-            <td class="mono" style="font-size:12px">${esc(x.machine_id)}</td>
+            <td class="mono" style="font-size:12.5px">${x.id}</td>
+            <td>${codePill(x.machine_id)}</td>
             <td>${esc(x.reason || '-')}</td>
-            <td>${esc(x.admin_name)}</td>
-            <td class="mono" style="font-size:12px">${esc(x.created_at)}</td>
-            <td>${x.permanent ? tag('永久', 'red') : esc(x.expire_at)}</td>
-            <td>${x.active ? tag('生效中', 'red') : tag('已过期', 'gray')}</td>
-            <td><button class="btn sm ghost" data-act="unban" data-id="${x.id}">解除</button></td>
+            <td>${x.admin_name && x.admin_name !== '-'
+                ? `<span class="u-cell">${avatar(x.admin_name)}<b class="u-name">${esc(x.admin_name)}</b></span>`
+                : '<span style="color:var(--text-faint)">系统</span>'}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(x.created_at)}">${esc(relTime(x.created_ts || x.created_at))}</td>
+            <td>${expireCell(x)}</td>
+            <td>${x.active ? dotag('生效中', 'red') : dotag('已失效', 'gray')}</td>
+            <td>${x.active
+                ? `<button class="link-btn" data-act="unban" data-id="${x.id}">解除</button>`
+                : '<span style="color:var(--text-disabled)">—</span>'}</td>
         </tr>`).join('');
 
+    const ov = d.overview || {};
+    const sum = summaryBar([
+        { label: '黑名单总数', value: d.total, icon: 'bi-slash-circle', color: 'red' },
+        { label: '生效中', value: ov.active ?? '—', icon: 'bi-shield-x', color: 'orange' },
+        { label: '永久拉黑', value: ov.permanent ?? '—', icon: 'bi-infinity', color: 'purple' },
+        { label: '已失效', value: ov.expired ?? '—', icon: 'bi-clock-history', color: 'gray' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-slash-circle"></i>设备黑名单</h1>
+            <p>${PAGE_DESC.device_ban_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <button class="btn danger" data-bulk="unban" id="bBulkUnban" hidden>
+                <i class="bi bi-unlock"></i>批量解除拉黑
+            </button>
+        </div>
+    </div>
+
+    ${sum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>设备黑名单</h3>
+        <div class="card-head headless">
             <div class="toolbar">
-                <input id="bKw" placeholder="搜索机器码/原因" value="${esc(st.keyword)}">
+                <label for="bKw">关键词</label>
+                <input id="bKw" placeholder="搜索机器码 / 拉黑原因" value="${esc(st.keyword)}">
+                <span class="tb-sp"></span>
                 <button class="btn" id="bSearch">搜索</button>
-            </div>
-            <div class="acts">
-                <button class="btn sm danger" data-bulk="unban" id="bBulkUnban" hidden>批量解除拉黑</button>
-                <span style="font-size:12px;color:var(--text-faint)">被拉黑的机器码无法登录/绑定任何账号</span>
+                <button class="btn ghost" id="bReset">重置</button>
             </div>
         </div>
 
@@ -63,7 +94,7 @@ async function render() {
                     <th>ID</th><th>机器码</th><th>拉黑原因</th><th>操作人</th>
                     <th>拉黑时间</th><th>到期</th><th>状态</th><th>操作</th>
                 </tr></thead>
-                <tbody>${rows || `<tr><td colspan="9">${empty('<i class="bi bi-slash-circle"></i>', '黑名单为空')}</td></tr>`}</tbody>
+                <tbody>${rows || `<tr><td colspan="9">${empty('<i class="bi bi-slash-circle"></i>', '黑名单为空，没有被拉黑的设备')}</td></tr>`}</tbody>
             </table>
         </div>
         ${pager(d.total, d.page, d.size)}
@@ -74,6 +105,11 @@ async function render() {
         if (e.key === 'Enter') doSearch();
     });
     document.getElementById('bSearch').addEventListener('click', doSearch);
+    document.getElementById('bReset').addEventListener('click', () => {
+        st.keyword = '';
+        st.page = 1;
+        render();
+    });
 
     c.querySelectorAll('[data-act]').forEach(b => {
         b.addEventListener('click', () => {
@@ -81,8 +117,9 @@ async function render() {
         });
     });
 
-    sel = createSelection({ root: c, allIds: d.list.map(x => x.id), onChange: ids => {
-        document.getElementById('bBulkUnban').hidden = !(ids.length > 0);
+    sel = createSelection({ root: c, allIds: d.list.filter(x => x.active).map(x => x.id), onChange: ids => {
+        const btn = document.getElementById('bBulkUnban');
+        if (btn) btn.hidden = !(ids.length > 0);
     }});
     c.querySelectorAll('[data-bulk]').forEach(b => {
         b.addEventListener('click', () => {

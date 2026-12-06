@@ -300,6 +300,35 @@ try {
     }
 
     // ----------------------------------------------------------------
+    // 7.5 自动补跑数据库迁移（schema_version 体系）
+    // ----------------------------------------------------------------
+    // 2.66.4.36 修复：此前升级只覆盖文件，从不执行迁移，导致 2.66.4.33+
+    // 的存量站点升级后缺表（如 nb_ip_bans → SQLSTATE 42S02）。
+    // 迁移注册表在 lib/SchemaMigrate.php，与 CLI 执行器共用同一份定义；
+    // 迁移文件随更新包分发（deploy/make_release.php diff 模式已放行）。
+    $migrateNote = '';
+    $migrateRan  = 0;
+    try {
+        if (is_file(NB_ROOT . '/lib/SchemaMigrate.php')) {
+            require_once NB_ROOT . '/lib/SchemaMigrate.php';
+            $mres = SchemaMigrate::run();
+            $migrateRan = count($mres['ran']);
+            if ($mres['skipped'] !== null) {
+                // 未知状态/缺文件：不动库，留给管理员按提示人工处理
+                $migrateNote = '迁移未执行：' . $mres['skipped'];
+            } elseif ($mres['errors']) {
+                // 迁移失败不回滚代码（迁移幂等），但要明确告警
+                $migrateNote = '迁移失败：' . implode('；', $mres['errors']);
+            }
+            if ($mres['log']) {
+                $migrateNote = trim($migrateNote . ' ' . $mres['log']);
+            }
+        }
+    } catch (Throwable $e) {
+        $migrateNote = '迁移执行异常：' . $e->getMessage();
+    }
+
+    // ----------------------------------------------------------------
     // 8. 清理缓存
     // ----------------------------------------------------------------
     Cache::del('system_update_check');
@@ -332,6 +361,7 @@ try {
         'backed_up_files' => $filesBackedUp,
         'kept_files'     => $kept,
         'deleted_files'  => $deleted,
+        'migrated'       => $migrateRan,
         'backup_path'    => $bakDir,
     ]);
 
@@ -341,10 +371,12 @@ try { Cache::delete('system_update_check_' . $targetVer); } catch (Throwable $e)
 try { Cache::delete('system_update_check'); } catch (Throwable $e) { }
 if (function_exists('opcache_reset')) { @opcache_reset(); }
 
-Response::ok([
+    Response::ok([
         'updated_files'  => $updated,
         'kept_files'     => $kept,
         'deleted_files'  => $deleted,
+        'migrated'       => $migrateRan,
+        'migrate_note'   => $migrateNote,
         'backup_path'    => basename($bakDir),
         'backup_files'   => $filesBackedUp,
         'errors'         => $errors,

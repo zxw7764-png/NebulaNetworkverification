@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 register('version_list', render);
@@ -37,41 +31,60 @@ async function render() {
     const rows = d.list.map(v => `
         <tr>
             ${rowCheckBox(v.id)}
-            <td>${v.id}</td>
-            <td>${tag(esc(v.software_name || '软件#' + v.software_id), 'purple')}</td>
-            <td><b>${esc(v.version)}</b></td>
-            <td>${tag(v.channel, v.channel === 'beta' ? 'yellow' : 'blue')}</td>
-            <td>${v.force_update ? tag('强制', 'red') : tag('可选', 'gray')}</td>
-            <td>${v.status === 1 ? tag('已发布', 'green') : tag('已下架', 'gray')}</td>
-            <td>${esc(v.file_size_text)}</td>
-            <td class="mono" style="font-size:12px">${esc(v.created_at)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${v.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${v.id}">${v.status === 1 ? '下架' : '发布'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${v.id}">删除</button>
+            <td class="mono" style="font-size:12.5px">${v.id}</td>
+            <td>${tag(v.software_name || ('软件#' + v.software_id), 'purple')}</td>
+            <td><span class="ver-pill">${esc(v.version)}</span></td>
+            <td>${dotag(v.channel === 'beta' ? '测试版' : '正式版', v.channel === 'beta' ? 'orange' : 'blue')}</td>
+            <td>${v.force_update ? dotag('强制', 'red') : dotag('可选', 'gray')}</td>
+            <td>${v.status === 1 ? dotag('已发布', 'green') : dotag('已下架', 'gray')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${esc(v.file_size_text)}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(v.created_at)}">${esc(relTime(v.created_ts || v.created_at))}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${v.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${v.id}">${v.status === 1 ? '下架' : '发布'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${v.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const vPub = d.list.filter(x => x.status === 1).length;
+    const vForce = d.list.filter(x => x.force_update).length;
+    const vBeta = d.list.filter(x => x.channel === 'beta').length;
+    const vSum = summaryBar([
+        { label: '版本总数', value: d.total, icon: 'bi-git', color: 'blue' },
+        { label: '本页已发布', value: vPub, icon: 'bi-cloud-arrow-up', color: 'green' },
+        { label: '强制更新', value: vForce, icon: 'bi-exclamation-triangle', color: 'red' },
+        { label: '测试版', value: vBeta, icon: 'bi-flask', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-git"></i>版本管理</h1>
+            <p>${PAGE_DESC.version_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="vBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="vBulkOp">
+                    <option value="publish">批量发布</option>
+                    <option value="unpublish">批量下架</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="vBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="vNew"><i class="bi bi-plus-lg"></i>发布版本</button>
+        </div>
+    </div>
+
+    ${vSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>版本列表</h3>
-            <div class="acts">
-                <div class="toolbar" style="padding:0;border:0;background:transparent">
-                    <select id="vSwFilter">
-                        <option value="">全部软件</option>
-                        ${swOpts}
-                    </select>
-                </div>
-                <span id="vBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="vBulkOp">
-                        <option value="publish">批量发布</option>
-                        <option value="unpublish">批量下架</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="vBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="vNew">+ 发布版本</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="vSwFilter">软件</label>
+                <select id="vSwFilter">
+                    <option value="">全部软件</option>
+                    ${swOpts}
+                </select>
             </div>
         </div>
         <div class="table-wrap">

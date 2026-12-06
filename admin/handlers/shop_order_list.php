@@ -66,6 +66,7 @@ $list = array_map(static function (array $o) use ($swMap) {
         'client_ip'     => (string) ($o['client_ip'] ?? ''),
         'remark'        => (string) ($o['remark'] ?? ''),
         'created_at'    => Util::date((int) $o['created_at']),
+        'created_ts'    => (int) $o['created_at'],
         'paid_at'       => Util::date((int) $o['paid_at']),
         'delivered_at'  => Util::date((int) $o['delivered_at']),
     ];

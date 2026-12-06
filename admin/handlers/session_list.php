@@ -25,7 +25,7 @@ if ($onlyOnline) {
     $params['la'] = time() - $timeout;
 }
 
-$baseSql = 'SELECT s.*, u.username FROM ' . Database::t('sessions') . ' s
+$baseSql = 'SELECT s.*, u.username, u.nickname FROM ' . Database::t('sessions') . ' s
             LEFT JOIN ' . Database::t('users') . ' u ON u.id = s.user_id
             WHERE ' . implode(' AND ', $where);
 
@@ -39,6 +39,7 @@ $list = array_map(function ($s) use ($timeout) {
         'id'          => (int) $s['id'],
         'user_id'     => (int) $s['user_id'],
         'username'    => $s['username'] ?: '(管理员)',
+        'nickname'    => $s['nickname'] ?? '',
         'machine_id'  => $s['machine_id'],
         'ip'          => $s['ip'],
         'client_ver'  => $s['client_ver'],
@@ -46,8 +47,27 @@ $list = array_map(function ($s) use ($timeout) {
         'online'      => (int) $s['status'] === 1 && (time() - (int) $s['last_active']) < $timeout,
         'login_at'    => Util::date((int) $s['login_at']),
         'last_active' => Util::date((int) $s['last_active']),
+        // 原始时间戳：前端算「3 分钟前」
+        'login_ts'      => (int) $s['login_at'],
+        'last_active_ts'=> (int) $s['last_active'],
     ];
 }, $rows);
+
+// 会话总数（不受「仅在线」筛选影响），供顶部统计条对比在线/总量
+$totalAll = 0;
+try {
+    $tw = ['1=1'];
+    $tp = [];
+    Tenant::applyNamed($tw, $tp, 'u.software_id');
+    $totalAll = (int) Database::value(
+        'SELECT COUNT(*) FROM ' . Database::t('sessions') . ' s'
+        . ' LEFT JOIN ' . Database::t('users') . ' u ON u.id = s.user_id'
+        . ' WHERE ' . implode(' AND ', $tw),
+        $tp
+    );
+} catch (Throwable $e) {
+    $totalAll = 0;
+}
 
 Response::ok([
     'total'       => $total,
@@ -55,5 +75,6 @@ Response::ok([
     'size'        => $size,
     'pages'       => (int) ceil($total / $size),
     'online_count'=> Session::onlineCount($timeout),
+    'total_all'   => $totalAll,
     'list'        => $list,
 ]);

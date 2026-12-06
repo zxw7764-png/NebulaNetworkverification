@@ -27,7 +27,7 @@ define('NB_START', microtime(true));
 
 // 后台前端静态资源版本号（用于缓存刷新，改前端后递增即可）
 if (!defined('NB_VERSION')) {
-    define('NB_VERSION', '2.66.4.27');
+    define('NB_VERSION', '2.66.4.37');
 }
 
 // ------------------------------------------------------------------
@@ -158,6 +158,7 @@ require_once NB_ROOT . '/lib/Policy.php';
 require_once NB_ROOT . '/lib/Session.php';
 require_once NB_ROOT . '/lib/DeviceFp.php';
 require_once NB_ROOT . '/lib/Device.php';
+require_once NB_ROOT . '/lib/IpBan.php';
 require_once NB_ROOT . '/lib/Heartbeat.php';
 require_once NB_ROOT . '/lib/Auth.php';
 require_once NB_ROOT . '/lib/Grace.php';

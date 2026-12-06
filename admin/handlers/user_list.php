@@ -93,15 +93,42 @@ $list = array_map(function ($u) use ($now, $swName) {
         'last_login_ip'  => $u['last_login_ip'],
         'last_login'     => Util::date((int) $u['last_login_time']),
         'created_at'     => Util::date((int) $u['created_at']),
+        // 原始时间戳：前端要算「3 分钟前 / 昨天」这类相对时间
+        'created_ts'     => (int) $u['created_at'],
+        'last_login_ts'  => (int) $u['last_login_time'],
         'remark'         => $u['remark'],
     ];
 }, $rows);
+
+// 概览统计（用户页顶部一排数字）：同样要带租户过滤，否则租户管理员
+// 会看到全平台的总数，和自己能管的那批用户对不上。
+$overview = [];
+try {
+    $ow = ['1=1'];
+    $op = [];
+    Tenant::applyNamed($ow, $op);
+    $oWhere = ' WHERE ' . implode(' AND ', $ow);
+
+    $dayStart  = strtotime('today');
+    $weekStart = $dayStart - 6 * 86400;
+
+    $overview = [
+        'total'   => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('users') . $oWhere, $op),
+        'active'  => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('users') . $oWhere . ' AND status = 1', $op),
+        'banned'  => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('users') . $oWhere . ' AND status = 0', $op),
+        'today'   => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('users') . $oWhere . ' AND created_at >= ?', array_merge($op, [$dayStart])),
+        'active7' => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('users') . $oWhere . ' AND last_login_time >= ?', array_merge($op, [$weekStart])),
+    ];
+} catch (Throwable $e) {
+    $overview = [];
+}
 
 Response::ok([
     'total' => $total,
     'page'  => $page,
     'size'  => $size,
     'pages' => (int) ceil($total / $size),
+    'overview' => $overview,
     'list'  => $list,
     'softwares' => Software::options(),
     'groups' => Database::all('SELECT id, name FROM ' . Database::t('groups') . ' ORDER BY id ASC'),

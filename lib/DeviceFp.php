@@ -323,14 +323,23 @@ class DeviceFp
     /** 风险标记的中文说明（后台展示用） */
     public static function flagLabel(string $flag): string
     {
+        return self::flagLabels()[$flag] ?? $flag;
+    }
+
+    /**
+     * 全部风险标记 => 中文说明
+     * 后台按标记拆分统计（哪类风险最多）时要以它为准，避免文案/顺序两处维护。
+     */
+    public static function flagLabels(): array
+    {
         return [
-            'vm'             => '疑似模拟器/虚拟机',
+            'vm'             => '疑似虚拟机',
             'low_entropy'    => '硬件信息过少',
             'same_value'     => '组件值雷同',
             'fp_changed'     => '机器码疑似伪造',
             'multi_fp'       => '同账号多机器指纹',
             'shared_machine' => '同一机器多账号',
-        ][$flag] ?? $flag;
+        ];
     }
 
     /** 组件中文名（后台展示用） */

@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register, replayContentAnim } from '../core/router.js';
+import { register, replayContentAnim, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, codePill, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 const DEFAULTS = { page: 1, size: 50, sw: '', type: '' };
@@ -37,50 +31,71 @@ async function render() {
     const rows = d.list.map(n => `
         <tr>
             ${rowCheckBox(n.id)}
-            <td>${n.id}</td>
-            <td>${tag(TYPE_TEXT2[n.type] || '公告', TYPE_CLS2[n.type] || 'blue')}</td>
+            <td class="mono" style="font-size:12.5px">${n.id}</td>
+            <td>${dotag(TYPE_TEXT2[n.type] || '公告', TYPE_CLS2[n.type] || 'blue')}</td>
             <td><b>${esc(n.title)}</b></td>
-            <td>${n.software_id === 0
-                ? tag('全部软件', 'blue')
-                : `<span class="tag gray">${esc(n.software_name)}</span>`}</td>
-            <td>${n.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td>${n.sort}</td>
-            <td class="mono" style="font-size:12px">${esc(n.start_text)}</td>
-            <td class="mono" style="font-size:12px">${esc(n.end_text)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${n.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${n.id}" data-status="${n.status}">${n.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${n.id}">删除</button>
+            <td>${n.software_id === 0 ? dotag('全部软件', 'blue') : dotag(n.software_name, 'gray')}</td>
+            <td>${n.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${n.sort}</b></td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${esc(String(n.start_text || '-').slice(0, 16))}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${n.end_text && n.end_text !== '0' && n.end_text !== '-'
+                ? esc(String(n.end_text).slice(0, 16))
+                : '<span style="color:var(--text-faint)">长期</span>'}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${n.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${n.id}" data-status="${n.status}">${n.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${n.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const cnOn = d.list.filter(x => x.status === 1).length;
+    const cnPopup = d.list.filter(x => x.type === 2).length;
+    const cnList = d.list.filter(x => x.type === 4).length;
+    const cnSum = summaryBar([
+        { label: '公告总数', value: d.total, icon: 'bi-megaphone', color: 'blue' },
+        { label: '本页启用', value: cnOn, icon: 'bi-check2-circle', color: 'green' },
+        { label: '弹窗公告', value: cnPopup, icon: 'bi-window', color: 'red' },
+        { label: '列表公告', value: cnList, icon: 'bi-list-ul', color: 'cyan' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-megaphone"></i>客户端公告</h1>
+            <p>${PAGE_DESC.client_notice_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="cnBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="cnBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="cnBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="cnNew"><i class="bi bi-plus-lg"></i>发布公告</button>
+        </div>
+    </div>
+
+    ${cnSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>客户端公告</h3>
-            <div class="acts">
-                <div class="toolbar">
-                    <select id="cnSw">
-                        <option value="">全部归属</option>
-                        ${swOpts}
-                    </select>
-                    <select id="cnTypeF">
-                        <option value="">全部类型</option>
-                        <option value="2" ${st.type === '2' ? 'selected' : ''}>弹窗公告</option>
-                        <option value="3" ${st.type === '3' ? 'selected' : ''}>立即公告</option>
-                        <option value="4" ${st.type === '4' ? 'selected' : ''}>列表公告</option>
-                    </select>
-                    <button class="btn" id="cnSearch">搜索</button>
-                </div>
-                <span id="cnBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="cnBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="cnBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="cnNew" style="margin-left:4px">+ 发布公告</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="cnSw">归属</label>
+                <select id="cnSw">
+                    <option value="">全部归属</option>
+                    ${swOpts}
+                </select>
+                <label for="cnTypeF">类型</label>
+                <select id="cnTypeF">
+                    <option value="">全部类型</option>
+                    <option value="2" ${st.type === '2' ? 'selected' : ''}>弹窗公告</option>
+                    <option value="3" ${st.type === '3' ? 'selected' : ''}>立即公告</option>
+                    <option value="4" ${st.type === '4' ? 'selected' : ''}>列表公告</option>
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="cnSearch">搜索</button>
             </div>
         </div>
         <div class="table-wrap">

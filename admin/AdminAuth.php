@@ -45,26 +45,31 @@ class AdminAuth
             [$username]
         );
 
-        // 登录失败统一记录（不区分账号不存在/密码错，避免账号枚举）
-        $failLog = function (string $msg) use ($username) {
-            Logger::log('admin_login', 0, $msg, [
-                'username' => $username,
-                'raw'      => ['user' => $username],
-            ]);
+        // 登录失败：把「详细原因」放进返回值，由 handler 统一落库一次。
+        // 不能在这里直接 Logger::log —— handler 也会写一条，
+        // 一次失败登录就会出现两条记录（此前登录/退出都踩了这个坑）。
+        // 详细原因（如「密码错误（第 3 次）」）只写日志，不返回给前端，
+        // 避免账号枚举。
+        $failResult = function (string $msg, int $code, string $userMsg) {
+            return [
+                'ok'      => false,
+                'code'    => $code,
+                'msg'     => $userMsg,
+                'log_msg' => $msg,
+                'data'    => null,
+            ];
         };
 
         if (!$admin) {
-            $failLog('登录失败：账号不存在');
-            return ['ok' => false, 'code' => 2001, 'msg' => '账号或密码错误', 'data' => null];
+            return $failResult('登录失败：账号不存在', 2001, '账号或密码错误');
         }
         if ((int) $admin['lock_until'] > time()) {
             $left = (int) $admin['lock_until'] - time();
-            $failLog('登录被拒：账号锁定中');
-            return ['ok' => false, 'code' => 2003, 'msg' => '账号已锁定，请 ' . ceil($left / 60) . ' 分钟后重试', 'data' => null];
+            return $failResult('登录被拒：账号锁定中', 2003,
+                '账号已锁定，请 ' . ceil($left / 60) . ' 分钟后重试');
         }
         if ((int) $admin['status'] !== 1) {
-            $failLog('登录被拒：账号已禁用');
-            return ['ok' => false, 'code' => 2002, 'msg' => '账号已被禁用', 'data' => null];
+            return $failResult('登录被拒：账号已禁用', 2002, '账号已被禁用');
         }
 
         $threshold = (int) Config::get('admin.login_fail_threshold', 5);
@@ -98,12 +103,13 @@ class AdminAuth
                     [time() + $lockSec, $admin['id'], $threshold]
                 );
                 if ($locked === 1) {
-                    $failLog("登录失败：连续 {$fail} 次，账号锁定 " . ($lockSec / 60) . ' 分钟');
+                    return $failResult(
+                        "登录失败：连续 {$fail} 次，账号锁定 " . ($lockSec / 60) . ' 分钟',
+                        2001, '账号或密码错误'
+                    );
                 }
-            } else {
-                $failLog("登录失败：密码错误（第 {$fail} 次）");
             }
-            return ['ok' => false, 'code' => 2001, 'msg' => '账号或密码错误', 'data' => null];
+            return $failResult("登录失败：密码错误（第 {$fail} 次）", 2001, '账号或密码错误');
         }
 
         // ------------------------------------------------------------------
@@ -129,8 +135,13 @@ class AdminAuth
                      WHERE id = ?',
                     [$admin['id']]
                 );
-                $failLog('登录失败：动态验证码错误');
-                return ['ok' => false, 'code' => 2007, 'msg' => '动态验证码错误', 'data' => ['need_totp' => true]];
+                return [
+                    'ok'      => false,
+                    'code'    => 2007,
+                    'msg'     => '动态验证码错误',
+                    'log_msg' => '登录失败：动态验证码错误',
+                    'data'    => ['need_totp' => true],
+                ];
             }
         }
 
@@ -194,11 +205,10 @@ class AdminAuth
             $sessionKey = ''; // 未落库则不让前端携带，避免误判
         }
 
-        // 登录成功日志 + 审计
-        Logger::log('admin_login', 1, '登录成功', [
-            'admin_id' => (int) $admin['id'],
-            'username' => $admin['username'],
-        ]);
+        // 登录日志由调用方（handlers/login.php）统一记录 —— 它同时负责
+        // 失败日志与「补 TOTP」这类非失败分支的区分。这里只写审计。
+        // 此前两边都写一次 Logger，导致每次登录在日志页出现两条一模一样的
+        // 「admin_login / 登录成功」记录。
         Audit::log($admin, 'admin_login', "管理员#{$admin['id']} {$admin['username']}", '登录管理后台');
 
         // 刷新最后登录信息用于返回
@@ -344,10 +354,8 @@ class AdminAuth
         if ($s) {
             $admin = Database::one('SELECT * FROM ' . Database::t('admins') . ' WHERE id = ?', [(int) $s['admin_id']]);
             if ($admin) {
-                Logger::log('admin_logout', 1, '退出登录', [
-                    'admin_id' => (int) $admin['id'],
-                    'username' => $admin['username'],
-                ]);
+                // 同上：日志由 handlers/logout.php 统一记录，这里只写审计，
+                // 避免一次退出出现两条 admin_logout。
                 Audit::log($admin, 'admin_logout', "管理员#{$admin['id']} {$admin['username']}", '退出管理后台');
             }
         }

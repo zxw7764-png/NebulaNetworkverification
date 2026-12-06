@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
 import { register } from '../core/router.js';
 import { loading, empty, esc } from '../core/util.js';
@@ -13,6 +6,10 @@ import { areaChart, multiLineChart, fmtNum } from '../core/chart.js';
 register('analytics', render);
 
 let timer = null;
+
+// 留存队列的当前页（1 起）。放在模块级：定时刷新（60s）时保持用户所在页，
+// 换统计天数时由 change 事件重置回第 1 页。
+let retPage = 1;
 
 /** 两列自适应网格（窄屏自动单列）；默认 stretch 让同行卡片等高 */
 const COLS = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px';
@@ -77,19 +74,50 @@ async function load(el) {
     ]);
 
     // ---- 留存队列表 ----
-    const rows = (ret.list || []).map(c => `
+    // 队列按注册日逐天一行，近 90 天就是 90 行 —— 一次性铺开会把页面拉到几屏长，
+    // 右侧的「复购率」卡片也被带着拉高。这里前端分页，默认 10 行/页。
+    const cohorts = ret.list || [];
+    const PAGE_SIZE = 10;
+    const totalPages = Math.max(1, Math.ceil(cohorts.length / PAGE_SIZE));
+    // 换天数后页码可能越界，收敛回有效范围
+    if (retPage > totalPages) retPage = totalPages;
+
+    const slice = cohorts.slice((retPage - 1) * PAGE_SIZE, retPage * PAGE_SIZE);
+    const rows = slice.map(c => `
         <tr>
-            <td class="mono">${esc(c.date)}</td>
+            <td class="mono" style="font-size:12.5px">${esc(c.date)}</td>
             <td>${fmtNum(c.total)}</td>
             <td>${pctCell(c.d1, c.d1_pct)}</td>
             <td>${pctCell(c.d3, c.d3_pct)}</td>
             <td>${pctCell(c.d7, c.d7_pct)}</td>
         </tr>`).join('');
+
+    // 分页器：与列表页同款，但作用域在「留存队列」这一张卡内
+    const pagerHtml = totalPages > 1 ? `
+        <div class="pager" style="padding:10px 0 0;border-top:0">
+            <span>共 <b>${cohorts.length}</b> 天，第 ${retPage}/${totalPages} 页</span>
+            <div class="pages">
+                ${retPage > 1 ? `<button data-ret-go="${retPage - 1}">‹</button>` : ''}
+                ${(() => {
+                    let out = '';
+                    const start = Math.max(1, retPage - 2);
+                    const end = Math.min(totalPages, start + 4);
+                    for (let i = start; i <= end; i++) {
+                        out += `<button class="${i === retPage ? 'on' : ''}" data-ret-go="${i}">${i}</button>`;
+                    }
+                    return out;
+                })()}
+                ${retPage < totalPages ? `<button data-ret-go="${retPage + 1}">›</button>` : ''}
+            </div>
+        </div>` : '';
+
     const retPanel = panel('留存队列', rows ? `
-        <div class="table-wrap"><table>
+        <div class="table-wrap ret-table"><table>
             <thead><tr><th>注册日</th><th>新增</th><th>D1</th><th>D3</th><th>D7</th></tr></thead>
             <tbody>${rows}</tbody></table>
-        </div>` : chartEmpty('bi-table', '暂无数据', '注册用户后次日开始形成留存队列（未满周期显示 —）'));
+        </div>
+        ${pagerHtml}` : chartEmpty('bi-table', '暂无数据', '注册用户后次日开始形成留存队列（未满周期显示 —）'),
+        `<span class="text-hint">共 ${cohorts.length} 天</span>`);
 
     // ---- 逐日活跃 ----
     const dauData = (d.dau || []).map(p => ({ label: p.label, users: p.users, logins: p.logins }));
@@ -137,6 +165,14 @@ async function load(el) {
         ${kpi}
         <div style="${COLS};margin-top:16px">${dauPanel}${rcPanel}</div>
         <div style="${COLS};margin-top:16px">${repPanel}${retPanel}</div>`;
+
+    // 留存队列翻页：只重绘这一张卡，不重跑接口
+    body.querySelectorAll('[data-ret-go]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            retPage = parseInt(btn.dataset.retGo, 10) || 1;
+            load(el);
+        });
+    });
 }
 
 async function render() {
@@ -152,7 +188,10 @@ async function render() {
     </div>
     <div id="anBody">${loading('正在加载留存复购统计…')}</div>`;
 
-    el.querySelector('#anDays').addEventListener('change', () => load(el));
+    el.querySelector('#anDays').addEventListener('change', () => {
+        retPage = 1;          // 换统计范围后回到第一页
+        load(el);
+    });
     await load(el);
     if (timer) clearInterval(timer);
     timer = setInterval(() => load(el), 60000);

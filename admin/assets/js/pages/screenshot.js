@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, relTime, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 import { bindImageUpload } from '../core/uploader.js';
 
@@ -33,7 +27,7 @@ async function render() {
     const rows = d.list.map(s => `
         <tr>
             ${rowCheckBox(s.id)}
-            <td>${s.id}</td>
+            <td class="mono" style="font-size:12.5px">${s.id}</td>
             <td>
                 <div class="shot-thumb">
                     ${s.url_valid
@@ -42,41 +36,56 @@ async function render() {
                 </div>
             </td>
             <td><b>${esc(s.title || '-')}</b></td>
-            <td>${s.software_id === 0
-                ? tag('全部软件', 'blue')
-                : `<span class="tag gray">${esc(s.software_name)}</span>`}</td>
-            <td class="mono sub" style="max-width:280px;word-break:break-all">${esc(s.url)}</td>
-            <td>${s.sort}</td>
-            <td>${s.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td class="mono" style="font-size:12px">${esc(s.created_at)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${s.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${s.id}">${s.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${s.id}">删除</button>
+            <td>${s.software_id === 0 ? dotag('全部软件', 'blue') : dotag(s.software_name, 'gray')}</td>
+            <td style="max-width:280px;word-break:break-all;font-size:11.5px;color:var(--text-faint)">${esc(s.url)}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${s.sort}</b></td>
+            <td>${s.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(s.created_at)}">${esc(relTime(s.created_ts || s.created_at))}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${s.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${s.id}">${s.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${s.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const scOn = d.list.filter(x => x.status === 1).length;
+    const scSum = summaryBar([
+        { label: '截图总数', value: d.list.length, icon: 'bi-images', color: 'blue' },
+        { label: '启用中', value: scOn, icon: 'bi-check2-circle', color: 'green' },
+        { label: '地址无效', value: d.list.filter(x => !x.url_valid).length, icon: 'bi-exclamation-triangle', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-images"></i>客户端截图</h1>
+            <p>${PAGE_DESC.screenshot_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="sBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="sBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="sBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="sNew"><i class="bi bi-plus-lg"></i>添加截图</button>
+        </div>
+    </div>
+
+    ${scSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>客户端截图</h3>
-            <div class="acts">
-                <span id="sBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="sBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="sBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <select id="sSw">
-                        <option value="">全部归属</option>
-                        ${swOpts}
-                    </select>
-                    <button class="btn" id="sSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="sNew">+ 添加截图</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="sSw">归属</label>
+                <select id="sSw">
+                    <option value="">全部归属</option>
+                    ${swOpts}
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="sSearch">搜索</button>
             </div>
         </div>
         <div class="table-wrap">

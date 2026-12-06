@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 register('plan_list', render);
@@ -30,38 +24,63 @@ async function render() {
     const rows = d.list.map(p => `
         <tr>
             ${rowCheckBox(p.id)}
-            <td>${p.id}</td>
-            <td><b>${esc(p.name)}</b>${p.badge ? ' ' + tag(p.badge, 'red') : ''}${p.shop_category ? `<div class="sub">分类：${esc(p.shop_category)}</div>` : ''}</td>
-            <td>${p.web_software_id > 0 ? tag(swText(p.web_software_id), 'blue') : tag('全部软件', 'gray')}</td>
-            <td><b class="price-text">${esc(p.price)}</b> <span class="sub">${esc(p.unit)}</span></td>
-            <td>${esc(p.duration || '-')}</td>
-            <td class="sub">${esc((p.desc || '').split('\n').filter(Boolean).length)} 条要点</td>
-            <td>${p.highlight ? tag('高亮', 'yellow') : tag('普通', 'gray')}</td>
-            <td>${p.sort}</td>
-            <td>${p.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${p.id}">编辑</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${p.id}">${p.status === 1 ? '停用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${p.id}">删除</button>
+            <td class="mono" style="font-size:12.5px">${p.id}</td>
+            <td>
+                <span class="u-cell">
+                    <span class="uav" style="background:${p.highlight ? 'var(--tg-orange-fg)' : 'var(--primary)'}">
+                        ${esc((p.name || '?').slice(0, 1))}
+                    </span>
+                    <span class="u-main">
+                        <b class="u-name">${esc(p.name)}${p.badge ? ` <span class="tag red" style="height:18px;font-size:11px">${esc(p.badge)}</span>` : ''}</b>
+                        ${p.shop_category ? `<small class="u-sub">分类：${esc(p.shop_category)}</small>` : ''}
+                    </span>
+                </span>
+            </td>
+            <td>${p.web_software_id > 0 ? tag(swText(p.web_software_id), 'blue') : dotag('全部软件', 'gray')}</td>
+            <td><span class="price-text">${esc(p.price)}</span> <span style="font-size:11.5px;color:var(--text-faint)">${esc(p.unit)}</span></td>
+            <td style="font-size:12.5px">${p.duration ? esc(p.duration) : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${(p.desc || '').split('\n').filter(Boolean).length} 条要点</td>
+            <td>${p.highlight ? dotag('高亮', 'orange') : dotag('普通', 'gray')}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${p.sort}</b></td>
+            <td>${p.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${p.id}">编辑</button>
+                <button class="link-btn" data-act="toggle" data-id="${p.id}">${p.status === 1 ? '停用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${p.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const pOn = d.list.filter(x => x.status === 1).length;
+    const pHl = d.list.filter(x => x.highlight).length;
+    const pSum = summaryBar([
+        { label: '套餐总数', value: d.list.length, icon: 'bi-layers', color: 'blue' },
+        { label: '启用中', value: pOn, icon: 'bi-check2-circle', color: 'green' },
+        { label: '已停用', value: d.list.length - pOn, icon: 'bi-pause-circle', color: 'gray' },
+        { label: '推荐款', value: pHl, icon: 'bi-star', color: 'orange' },
+    ]);
+
     c.innerHTML = `
-    <div class="card">
-        <div class="card-head">
-            <h3>价格套餐</h3>
-            <div class="acts">
-                <span id="pBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="pBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="pBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="pNew">+ 新增套餐</button>
-            </div>
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-layers"></i>价格套餐</h1>
+            <p>${PAGE_DESC.plan_list || ''}</p>
         </div>
+        <div class="ph-acts">
+            <span id="pBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="pBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="pBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="pNew"><i class="bi bi-plus-lg"></i>新增套餐</button>
+        </div>
+    </div>
+
+    ${pSum}
+
+    <div class="card">
         <div class="table-wrap">
             <table>
                 <thead><tr>

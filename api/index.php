@@ -144,6 +144,22 @@ if ($action !== '' && !in_array($action, $publicActions, true)) {
 }
 
 // ------------------------------------------------------------------
+// IP 黑名单：放在限流之前 —— 已被封禁的来源连限流窗口都不该消耗，
+// 也避免攻击者用大量请求把 rate_limit 表打满。
+// 回环 / 内网地址由 IpBan::hit() 内部直接放行（防止管理员把自己锁在门外）。
+// ------------------------------------------------------------------
+$nbClientIp = Util::ip();
+$nbIpBan = IpBan::hit($nbClientIp);
+if ($nbIpBan) {
+    $expire = (int) ($nbIpBan['expire_at'] ?? 0);
+    $msg = $expire === 0
+        ? '该 IP 已被封禁（永久），如有疑问请联系管理员'
+        : '该 IP 已被封禁至 ' . date('Y-m-d H:i', $expire);
+    Logger::log($action ?: 'unknown', 0, 'IP 黑名单拦截', ['ip' => $nbClientIp]);
+    Response::error(4005, $msg);
+}
+
+// ------------------------------------------------------------------
 // IP 限流
 // ------------------------------------------------------------------
 $limit = Policy::rateLimitPerMin();

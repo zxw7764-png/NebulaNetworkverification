@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api, apiDownload } from '../core/api.js';
-import { register, go } from '../core/router.js';
+import { register, go, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
 import { loading, empty, esc, tag, downloadBlob } from '../core/util.js';
+import { dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import {
     openModal, closeModal, confirmBox, toast, pager, bindPager,
     createSelection, checkAllBox, rowCheckBox,
@@ -19,6 +13,18 @@ const DEFAULTS = { page: 1, size: 20 };
 let sel = null;
 
 register('card_batch_list', render);
+
+/** 用量占比：已用 / 总数，带迷你条，一眼看出哪批快用完了 */
+function usedCell(b) {
+    const total = b.count || 0;
+    const used = b.used_count || 0;
+    const pct = total > 0 ? used * 100 / total : 0;
+    const color = pct >= 90 ? 'var(--danger)' : (pct >= 60 ? 'var(--warning)' : 'var(--primary)');
+    return `<span class="dev-cell" title="已用 ${used} / 共 ${total}">
+        <b>${used}</b><span class="dev-sep">/</span><span class="dev-max">${total}</span>
+        <span class="mini-bar"><i style="width:${Math.min(100, pct)}%;background:${color}"></i></span>
+    </span>`;
+}
 
 async function render() {
     const st = pageState('card_batch_list', DEFAULTS);
@@ -32,46 +38,70 @@ async function render() {
     const rows = d.list.map(b => `
         <tr>
             ${rowCheckBox(b.id)}
-            <td>${b.id}</td>
-            <td><b>${esc(b.name || '-')}</b></td>
-            <td>${b.prefix ? tag(b.prefix, 'purple') : '-'}</td>
-            <td class="mono" style="font-size:12px">${b.code_format ? esc(b.code_format) : '-'}</td>
-            <td>${tag(b.type_text, b.is_ext ? 'yellow' : 'blue')}</td>
-            <td>${esc(b.duration_text)}</td>
-            <td>${b.max_devices || '-'}</td>
-            <td>${b.group_name ? tag(b.group_name, 'purple') : '-'}</td>
-            <td>${b.count}</td>
-            <td>${b.used_count}</td>
-            <td>${b.unused_count}</td>
-            <td class="mono" style="font-size:12px">${esc(b.created_at)}</td>
-            <td style="white-space:nowrap">${b.is_ext ? `
-                <button class="btn ghost sm" data-act="view" data-id="${b.id}">查看</button>
-                <button class="btn danger sm" data-act="del" data-id="${b.id}">删除批次</button>
+            <td class="mono" style="font-size:12.5px">${b.id}</td>
+            <td>
+                <span class="u-cell">
+                    <span class="uav" style="background:${b.is_ext ? 'var(--tg-orange-fg)' : 'var(--primary)'}">
+                        ${esc((b.name || '?').slice(0, 1))}
+                    </span>
+                    <span class="u-main"><b class="u-name">${esc(b.name || '-')}</b></span>
+                </span>
+            </td>
+            <td>${b.prefix ? `<span class="code-pill">${esc(b.prefix)}</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${b.code_format ? `<span class="code-pill" title="${esc(b.code_format)}">${esc(b.code_format)}</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${dotag(b.type_text, b.is_ext ? 'orange' : 'blue')}</td>
+            <td>${b.type === 1 ? `<b>${esc(b.duration_text)}</b>`
+                : (b.is_ext ? '<span style="color:var(--text-faint)">-</span>' : `<b>${esc(b.duration_text)}</b>`)}</td>
+            <td>${b.max_devices ? `<b>${b.max_devices}</b> <span style="color:var(--text-faint)">台</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${b.group_name ? tag(b.group_name, 'purple') : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${b.count}</b></td>
+            <td>${usedCell(b)}</td>
+            <td>${b.unused_count > 0
+                ? `<b style="color:var(--success);font-variant-numeric:tabular-nums">${b.unused_count}</b>`
+                : '<span style="color:var(--text-faint)">0</span>'}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(b.created_at)}">${esc(relTime(b.created_ts || b.created_at))}</td>
+            <td class="act-links">${b.is_ext ? `
+                <button class="link-btn" data-act="view" data-id="${b.id}">查看</button>
+                <button class="link-btn danger" data-act="del" data-id="${b.id}">删除</button>
             ` : `
-                <button class="btn ghost sm" data-act="export" data-id="${b.id}">导出</button>
-                <button class="btn ghost sm" data-act="view" data-id="${b.id}">查看</button>
-                <button class="btn danger sm" data-act="void" data-id="${b.id}">作废未用</button>
-                <button class="btn danger sm" data-act="del" data-id="${b.id}">删除批次</button>
+                <button class="link-btn" data-act="export" data-id="${b.id}">导出</button>
+                <button class="link-btn" data-act="view" data-id="${b.id}">查看</button>
+                <button class="link-btn danger" data-act="void" data-id="${b.id}">作废未用</button>
+                <button class="link-btn danger" data-act="del" data-id="${b.id}">删除</button>
             `}</td>
         </tr>`).join('');
 
-    c.innerHTML = `
-    <div class="card">
-        <div class="card-head">
-            <h3>卡密批次</h3>
-            <div class="acts">
-                <span id="bBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="bBulkOp">
-                        <option value="export">批量导出</option>
-                        <option value="void">批量作废未用</option>
-                        <option value="delete">批量删除批次</option>
-                    </select>
-                    <button class="btn" id="bBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="bGen">+ 生成卡密</button>
-            </div>
-        </div>
+    const totalCodes = d.list.reduce((s, b) => s + (b.count || 0), 0);
+    const totalUsed = d.list.reduce((s, b) => s + (b.used_count || 0), 0);
+    const sum = summaryBar([
+        { label: '批次数', value: d.total, icon: 'bi-boxes', color: 'blue' },
+        { label: '本页卡密', value: totalCodes, icon: 'bi-credit-card', color: 'purple' },
+        { label: '本页已用', value: totalUsed, icon: 'bi-person-check', color: 'cyan' },
+        { label: '本页未用', value: totalCodes - totalUsed, icon: 'bi-check2-circle', color: 'green' },
+    ]);
 
+    c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-boxes"></i>卡密批次</h1>
+            <p>${PAGE_DESC.card_batch_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="bBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="bBulkOp">
+                    <option value="export">批量导出</option>
+                    <option value="void">批量作废未用</option>
+                    <option value="delete">批量删除批次</option>
+                </select>
+                <button class="btn" id="bBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="bGen"><i class="bi bi-plus-lg"></i>生成卡密</button>
+        </div>
+    </div>
+
+    ${sum}
+
+    <div class="card">
         <div class="table-wrap">
             <table>
                 <thead><tr>

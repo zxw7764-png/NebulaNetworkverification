@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 /**
  * 后台导航与路由（UI v3）
  * ------------------------------------------------------------------
@@ -33,7 +26,9 @@ export const COMPOSITES = {
     portal:     ['portal_web', 'notice_list', 'message_list', 'feedback_list', 'seller_list', 'screenshot_list', 'games'],
     logs:     ['log_list', 'audit_list'],
     files:    ['files_integrity', 'files_scan'],
-    rt_security: ['rt_overview', 'rt_event_list', 'rt_risk_sessions', 'rt_risk_devices', 'rt_policy_list'],
+    // 安全事件 / 风险会话 / 风险设备已合并进「防护总览」的页内 tab，
+    // 侧栏不再单列三项；旧页面 id 仍保留在 TITLES 里，外部旧链接可继续跳转。
+    rt_security: ['rt_overview', 'rt_policy_list', 'ip_ban_list'],
 };
 
 /** 旧链接兼容：page_list 这类旧式 id 直接当页面 id 用，不再折叠成复合页 */
@@ -61,7 +56,7 @@ export const MENUS = [
 
     { group: '系统' },
     { id: 'admins',     name: '管理员',     icon: 'bi-shield-lock', type: 'page', perm: 'admin.manage' },
-    { id: 'rt_security', name: '防护配置', icon: 'bi-shield-check', type: 'composite' },
+    { id: 'rt_security', name: '防护中心', icon: 'bi-shield-check', type: 'composite' },
     { id: 'templates',  name: '界面模板',   icon: 'bi-palette', type: 'page', perm: 'settings.site' },
     { id: 'logs',       name: '日志中心',   icon: 'bi-clock-history', type: 'composite' },
     { id: 'sec_report', name: '安全巡检',   icon: 'bi-heart-pulse', type: 'page', perm: 'audit.read' },
@@ -88,12 +83,13 @@ export const TITLES = {
     softwares: '软件管理',
     setting:   '系统设置',
     profile:   '个人中心',
-    rt_security: '防护配置',
+    rt_security: '防护中心',
     rt_overview: '概览',
     rt_event_list: '安全事件',
     rt_risk_sessions: '风险会话',
     rt_risk_devices: '风险设备',
     rt_policy_list: '防护策略',
+    ip_ban_list: 'IP 黑名单',
 
     software_list: '软件列表',  version_list: '版本管理',  client_notice_list: '客户端公告',
     user_list: '用户管理',      group_list: '用户组',      device_list: '设备管理',
@@ -126,7 +122,7 @@ export const PAGE_DESC = {
     client_notice_list: '登录器 / 客户端内展示的列表公告、弹窗公告与「看过即不再显示」的立即公告，支持按软件分别下发。',
     user_list: '查看全部注册用户、会员到期、点数余额、设备占用与封禁状态；支持 CSV 批量导入 / 导出与批量加减时长点数。',
     group_list: '设备上限为「保底额度」：实际额度取 <b>max(用户自身额度, 所在组额度)</b>，组只能提升、不会降低用户已有额度。每日配额按<b>每个用户</b>独立计数，心跳约每 60 秒一次、每天约 1440 次，设置时请把心跳算进去。',
-    device_list: '设备指纹、绑定用户与在线状态总览；指纹异常（模拟器 / 机器码伪造 / 多账号共用）会在此标红提示。',
+    device_list: '设备指纹、绑定用户与在线状态总览；指纹异常（虚拟机 / 机器码伪造 / 多账号共用）会在此标红提示。',
     device_ban_list: '被拉黑的机器码无法登录 / 绑定任何账号；到期后自动失效，也可手动解除。',
     session_list: '实时在线会话、心跳时间与强制下线。离线会话无需踢出，勾选框会自动禁用。',
     card_list: '官方直发、代理生成与发卡商品导入的卡密都汇总在这里；可按批次过滤、批量延长有效期或作废。',
@@ -159,9 +155,10 @@ export const PAGE_DESC = {
     rt_overview: '运行时防护的当日概况：事件量、风险会话与策略命中。',
     rt_event_list: '按事件类型与危险等级过滤；命中策略的事件可直接终止进程或吊销会话。',
     rt_risk_sessions: '正在被风控关注或已阻断的会话。',
-    rt_risk_devices: '存在多账号共用、模拟器或机器码异常的设备。',
+    rt_risk_devices: '存在多账号共用、虚拟机或机器码异常的设备。',
     rt_policy_list: '策略按软件生效；动作分为仅上报 / 终止进程 / 吊销会话三档。',
-    rt_security: '运行时防护配置。',
+    rt_security: '运行时防护总览：安全事件、风险会话与风险设备在同一页查看，顶部数字四个页签共用；防护策略与 IP 黑名单单独在侧栏维护。',
+    ip_ban_list: '按来源 IP 封禁，与设备黑名单互补 —— 机器码可以重装或伪造，IP 是最后一道物理隔离。命中即拒绝，生效点在接口限流之前。',
     users: '用户与设备管理。',
     cards: '卡密与批次管理。',
     agents: '代理商与激活码管理。',

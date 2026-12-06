@@ -56,17 +56,32 @@ if ($riskFlag !== '') {
         $risk = $riskFlag;
         if ($riskFlag === 'vm') {
             $where[] = 'd.vm_flag = 1';
-        } else {
+        } elseif ($riskFlag === 'any') {
             $where[] = "d.risk_flags IS NOT NULL AND d.risk_flags <> ''";
+        } else {
+            // 指定某一种风险标记（multi_fp / shared_machine / fp_changed …），
+            // risk_flags 是逗号分隔串，用 FIND_IN_SET 精确匹配单个标记。
+            $where[] = 'FIND_IN_SET(:riskf, d.risk_flags)';
+            $params['riskf'] = $riskFlag;
         }
     }
 }
-if ($fpFlag === 'none' && $hasFpCol) {
-    // 客户端未上报 device_fp（老客户端或客户端未采集硬件信息）
-    $where[] = "(d.fp_hash IS NULL OR d.fp_hash = '')";
+if ($hasFpCol) {
+    if ($fpFlag === 'none') {
+        // 客户端未上报 device_fp（老客户端或客户端未采集硬件信息）
+        $where[] = "(d.fp_hash IS NULL OR d.fp_hash = '')";
+    } elseif ($fpFlag === 'full') {
+        // 核心组件齐全（权重完整度 ≥ 85%），指纹可用于漂移容忍判定
+        $where[] = 'd.fp_score >= :fpFull';
+        $params['fpFull'] = (int) round(DeviceFp::maxScore() * 0.85);
+    } elseif ($fpFlag === 'partial') {
+        // 上报了但不完整：能识别、容错差，属于「建议引导升级」的中间态
+        $where[] = "(d.fp_hash IS NOT NULL AND d.fp_hash <> '' AND d.fp_score < :fpPart)";
+        $params['fpPart'] = (int) round(DeviceFp::maxScore() * 0.85);
+    }
 }
 
-$baseSql = 'SELECT d.*, u.username FROM ' . Database::t('devices') . ' d
+$baseSql = 'SELECT d.*, u.username, u.nickname FROM ' . Database::t('devices') . ' d
             LEFT JOIN ' . Database::t('users') . ' u ON u.id = d.user_id
             WHERE ' . implode(' AND ', $where);
 
@@ -92,6 +107,7 @@ $list = array_map(function ($d) use ($timeout) {
         'id'          => (int) $d['id'],
         'user_id'     => (int) $d['user_id'],
         'username'    => $d['username'],
+        'nickname'    => $d['nickname'] ?? '',
         'machine_id'  => $d['machine_id'],
         'device_name' => $d['device_name'],
         'os_info'     => $d['os_info'],
@@ -101,6 +117,10 @@ $list = array_map(function ($d) use ($timeout) {
         'online'      => (int) $d['status'] === 1 && (time() - (int) $d['last_seen']) < $timeout,
         'bind_at'     => Util::date((int) $d['bind_at']),
         'last_seen'   => Util::date((int) $d['last_seen']),
+        // 原始时间戳：前端要算「刚刚 / 3 分钟前 / 昨天 22:41」这类相对时间，
+        // 只有格式化字符串没法算，这里一并返回。
+        'bind_at_ts'  => (int) $d['bind_at'],
+        'last_seen_ts'=> (int) $d['last_seen'],
         'unbind_reason' => $d['unbind_reason'],
         // 设备指纹（客户端上报的硬件组件 + 服务端合成结果）
         'fp_hash'     => $d['fp_hash'] ?? null,
@@ -115,14 +135,52 @@ $list = array_map(function ($d) use ($timeout) {
     ];
 }, $rows);
 
-// 风险总数（供列表页顶部展示）；未迁移时该列不存在 → 直接跳过
+// 风险总数（供列表页顶部告警条展示）；未迁移时该列不存在 → 直接跳过
+// 注意：必须和列表一样带上租户过滤，否则租户管理员会看到「全平台」的风险数，
+// 点进去却只有自己软件的那几台，数字对不上。
 $riskTotal = 0;
-try {
-    $riskTotal = (int) Database::value(
-        "SELECT COUNT(*) FROM " . Database::t('devices') . " WHERE risk_flags IS NOT NULL AND risk_flags <> ''"
-    );
-} catch (Throwable $e) {
-    $riskTotal = 0;
+$riskTypes = [];      // 按标记拆分的台数，告警条里说明「哪类风险最多」
+$nofpTotal = 0;
+if ($hasFpCol) {
+    $cw = ['1=1'];
+    $cp = [];
+    Tenant::applyNamed($cw, $cp, 'd.software_id');
+    $cWhere = ' WHERE ' . implode(' AND ', $cw);
+
+    try {
+        $riskTotal = (int) Database::value(
+            'SELECT COUNT(*) FROM ' . Database::t('devices') . ' d' . $cWhere
+            . " AND d.risk_flags IS NOT NULL AND d.risk_flags <> ''",
+            $cp
+        );
+        // 各标记的台数：FIND_IN_SET 精确匹配逗号分隔串里的单个标记
+        foreach (array_keys(DeviceFp::flagLabels()) as $flag) {
+            $p = $cp;
+            $p['f'] = $flag;
+            $n = (int) Database::value(
+                'SELECT COUNT(*) FROM ' . Database::t('devices') . ' d' . $cWhere
+                . ' AND FIND_IN_SET(:f, d.risk_flags)',
+                $p
+            );
+            if ($n > 0) {
+                $riskTypes[] = ['key' => $flag, 'label' => DeviceFp::flagLabel($flag), 'count' => $n];
+            }
+        }
+        usort($riskTypes, fn($a, $b) => $b['count'] <=> $a['count']);
+    } catch (Throwable $e) {
+        $riskTotal = 0;
+        $riskTypes = [];
+    }
+
+    try {
+        $nofpTotal = (int) Database::value(
+            'SELECT COUNT(*) FROM ' . Database::t('devices') . ' d' . $cWhere
+            . " AND (d.fp_hash IS NULL OR d.fp_hash = '')",
+            $cp
+        );
+    } catch (Throwable $e) {
+        $nofpTotal = 0;
+    }
 }
 
 Response::ok([
@@ -131,11 +189,10 @@ Response::ok([
     'size'       => $size,
     'pages'      => (int) ceil($total / $size),
     'risk_total' => $riskTotal,
+    'risk_types' => $riskTypes,
     'risk_filter'=> $risk,
     // 客户端未上报指纹的设备数，用于提示「有多少老客户端还没升级」
-    'nofp_total' => $hasFpCol ? (int) Database::value(
-        'SELECT COUNT(*) FROM ' . Database::t('devices') . " WHERE fp_hash IS NULL OR fp_hash = ''"
-    ) : 0,
+    'nofp_total' => $nofpTotal,
     'fp_max_score' => DeviceFp::maxScore(),
     'list'       => $list,
 ]);

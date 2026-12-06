@@ -47,6 +47,13 @@ if ($softwareId > 0) {
     $params[] = $softwareId;
 }
 
+// 风险等级筛选
+$level = strtoupper(trim((string) ($requestData['level'] ?? '')));
+if (in_array($level, ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'], true)) {
+    $where .= ' AND d.rt_risk_level = ?';
+    $params[] = $level;
+}
+
 $base .= ' ' . $where . ' GROUP BY d.id';
 
 [$total, $rows] = Database::paginate($base, $params, $page, $size, 'd.rt_risk_score DESC, last_event_at DESC');

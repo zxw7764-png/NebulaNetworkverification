@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, codePill, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
 register('software_list', render);
@@ -44,40 +38,58 @@ async function render() {
     const rows = list.map(s => `
         <tr>
             ${rowCheckBox(s.id)}
-            <td>${s.id}</td>
-            <td><b>${esc(s.name)}</b></td>
-            <td style="max-width:170px">${keyCell(s.app_key)}</td>
-            <td>${esc(s.min_version)}</td>
-            <td>${s.status === 1 ? tag('启用', 'green') : tag('停用', 'gray')}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="edit" data-id="${s.id}">编辑</button>
-                <button class="btn ghost sm" data-act="copyapi" data-id="${s.id}">复制接口</button>
-                ${list.length > 1 ? `<button class="btn danger sm" data-act="del" data-id="${s.id}">删除</button>` : ''}
+            <td class="mono" style="font-size:12.5px">${s.id}</td>
+            <td>
+                <span class="u-cell">
+                    <span class="uav" style="background:var(--primary)">${esc((s.name || '?').slice(0, 1))}</span>
+                    <span class="u-main"><b class="u-name">${esc(s.name)}</b></span>
+                </span>
+            </td>
+            <td style="max-width:190px">${keyCell(s.app_key)}</td>
+            <td>${s.min_version ? `<span class="ver-pill">${esc(s.min_version)}</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${s.status === 1 ? dotag('启用', 'green') : dotag('停用', 'gray')}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="edit" data-id="${s.id}">编辑</button>
+                <button class="link-btn" data-act="copyapi" data-id="${s.id}">复制接口</button>
+                ${list.length > 1 ? `<button class="link-btn danger" data-act="del" data-id="${s.id}">删除</button>` : ''}
             </td>
         </tr>`).join('');
 
+    const swActive = list.filter(x => x.status === 1).length;
+    const swSum = summaryBar([
+        { label: '软件总数', value: list.length, icon: 'bi-window-stack', color: 'blue' },
+        { label: '启用中', value: swActive, icon: 'bi-check2-circle', color: 'green' },
+        { label: '已停用', value: list.length - swActive, icon: 'bi-pause-circle', color: 'gray' },
+    ]);
+
     c.innerHTML = `
-    <div class="card">
-        <div class="card-head">
-            <h3>软件列表</h3>
-            <div class="acts">
-                <span id="swBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="swBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量停用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="swBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide success" id="swNew">+ 新增软件</button>
-            </div>
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-window-stack"></i>软件管理</h1>
+            <p>${PAGE_DESC.software_list || ''}</p>
         </div>
+        <div class="ph-acts">
+            <span id="swBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="swBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量停用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="swBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="swNew"><i class="bi bi-plus-lg"></i>新增软件</button>
+        </div>
+    </div>
+
+    ${swSum}
+
+    <div class="card">
         <div class="table-wrap">
             <table>
                 <thead><tr>
                     ${checkAllBox()}
                     <th>ID</th><th>软件名</th><th>app_key</th>
-                    <th>最低/最新版本</th><th>状态</th><th>操作</th>
+                    <th>最低版本</th><th>状态</th><th>操作</th>
                 </tr></thead>
                 <tbody>${rows || `<tr><td colspan="7">${empty('<i class="bi bi-window-stack"></i>', '暂无软件')}</td></tr>`}</tbody>
             </table>

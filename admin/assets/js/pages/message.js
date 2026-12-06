@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { avatar, dotag, relTime, summaryBar } from '../core/cells.js';
 import {
     openModal, closeModal, confirmBox, toast, pager, bindPager,
     createSelection, checkAllBox, rowCheckBox,
@@ -36,52 +30,74 @@ async function render() {
     const rows = d.list.map(m => `
         <tr>
             ${rowCheckBox(m.id)}
-            <td>${m.id}</td>
+            <td class="mono" style="font-size:12.5px">${m.id}</td>
             <td>
-                <b>${esc(m.username || '-')}</b>
-                ${m.is_reply ? `<div class="sub-line">${esc(m.parent_text)}</div>` : ''}
+                <span class="u-cell">${avatar(m.username)}
+                    <span class="u-main">
+                        <b class="u-name">${esc(m.username || '-')}</b>
+                        ${m.is_reply ? `<small class="u-sub">${esc(m.parent_text)}</small>` : ''}
+                    </span>
+                </span>
             </td>
-            <td>${m.software_id === 0
-                ? tag('总站/通用', 'blue')
-                : `<span class="tag gray">${esc(m.software_name)}</span>`}</td>
+            <td>${m.software_id === 0 ? dotag('总站/通用', 'blue') : dotag(m.software_name, 'gray')}</td>
             <td class="cell-content">${esc(m.content)}</td>
-            <td>${m.likes}</td>
-            <td>${tag(STATUS[m.status] ? STATUS[m.status][0] : '?', STATUS[m.status] ? STATUS[m.status][1] : 'gray')}</td>
-            <td class="mono" style="font-size:12px">${esc(m.created_at)}</td>
-            <td style="white-space:nowrap">
-                ${m.status !== 1 ? `<button class="btn success sm" data-act="pass" data-id="${m.id}">通过</button>` : ''}
-                ${m.status !== 2 ? `<button class="btn warn sm" data-act="reject" data-id="${m.id}">驳回</button>` : ''}
-                <button class="btn danger sm" data-act="del" data-id="${m.id}">删除</button>
+            <td><b style="font-variant-numeric:tabular-nums">${m.likes}</b></td>
+            <td>${dotag(STATUS[m.status] ? STATUS[m.status][0] : '?', STATUS[m.status] ? STATUS[m.status][1] : 'gray')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(m.created_at)}">${esc(relTime(m.created_ts || m.created_at))}</td>
+            <td class="act-links">
+                ${m.status !== 1 ? `<button class="link-btn" data-act="pass" data-id="${m.id}">通过</button>` : ''}
+                ${m.status !== 2 ? `<button class="link-btn danger" data-act="reject" data-id="${m.id}">驳回</button>` : ''}
+                <button class="link-btn danger" data-act="del" data-id="${m.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const mPass = d.list.filter(x => x.status === 1).length;
+    const mWait = d.list.filter(x => x.status === 0).length;
+    const mSum = summaryBar([
+        { label: '留言总数', value: d.total || d.list.length, icon: 'bi-chat-left-text', color: 'blue' },
+        { label: '待审核', value: d.pending ?? mWait, icon: 'bi-hourglass-split', color: 'orange' },
+        { label: '本页已通过', value: mPass, icon: 'bi-check2-circle', color: 'green' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-chat-left-text"></i>留言板</h1>
+            <p>${PAGE_DESC.message_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="mBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="mBulkOp">
+                    <option value="pass">批量通过</option>
+                    <option value="reject">批量驳回</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="mBulkRun">执行</button>
+            </span>
+        </div>
+    </div>
+
+    ${mSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>留言板
-                ${d.pending > 0 ? `<span class="tag red" style="margin-left:8px">${d.pending} 条待审</span>` : ''}
-            </h3>
+        <div class="card-head headless">
             <div class="toolbar">
-                <span id="mBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="mBulkOp">
-                        <option value="pass">批量通过</option>
-                        <option value="reject">批量驳回</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="mBulkRun">执行</button>
-                </span>
+                <label for="mSw">归属</label>
                 <select id="mSw">
                     <option value="">全部归属</option>
                     ${swOpts}
                 </select>
+                <label for="mStatus">状态</label>
                 <select id="mStatus">
                     <option value="">全部状态</option>
                     <option value="0" ${st.status === '0' ? 'selected' : ''}>待审核</option>
                     <option value="1" ${st.status === '1' ? 'selected' : ''}>已通过</option>
                     <option value="2" ${st.status === '2' ? 'selected' : ''}>已驳回</option>
                 </select>
+                <label for="mKw">关键词</label>
                 <input id="mKw" placeholder="搜索内容或昵称" value="${esc(st.kw)}">
-                <button class="btn bulk-hide" id="mSearch">搜索</button>
+                <span class="tb-sp"></span>
+                <button class="btn" id="mSearch">搜索</button>
             </div>
         </div>
 

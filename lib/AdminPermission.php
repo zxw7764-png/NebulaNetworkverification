@@ -231,7 +231,6 @@ final class AdminPermission
         // ---- 系统更新（对接 update-system 在线版本更新） ----
         'system_update_check'   => self::SETTINGS_INFRA,
         'system_update_precheck' => self::SETTINGS_INFRA,
-        'system_update_save'    => self::SETTINGS_INFRA,
         'system_update_do'      => self::SETTINGS_INFRA,
         'license_manage'        => self::SETTINGS_INFRA,
 
@@ -249,6 +248,9 @@ final class AdminPermission
         'rt_risk_sessions'      => self::RT_SECURITY_VIEW,
         'rt_session_unblock'    => self::RT_SESSION_BLOCK,
         'rt_device_unblock'     => self::RT_DEVICE_BLOCK,
+        'rt_risk_batch'         => self::RT_SECURITY_EVENTS,
+        'ip_ban_list'           => self::RT_SECURITY_VIEW,
+        'ip_ban_op'             => self::RT_SECURITY_EVENTS,
     ];
 
     // ------------------------------------------------------------------

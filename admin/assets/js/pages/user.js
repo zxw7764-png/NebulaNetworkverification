@@ -1,16 +1,10 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api, apiDownload } from '../core/api.js';
-import { register, go } from '../core/router.js';
+import { register, go, PAGE_DESC } from '../core/router.js';
 import { pageState, resetPageState, S } from '../core/state.js';
 import {
     loading, empty, esc, tag, statusTag, ts2str, str2ts, downloadBlob, copyText,
 } from '../core/util.js';
+import { avatar, userCell, dotag, codePill, relTime, miniBar, summaryBar } from '../core/cells.js';
 import {
     openModal, closeModal, confirmBox, confirmPassword, toast,
     pager, bindPager, createSelection, checkAllBox, rowCheckBox,
@@ -24,6 +18,46 @@ let groupCache = [];
 
 register('user_list', render);
 
+/** 用户状态 → 圆点标签文案 / 颜色（与 user_list.php 的 status_text 对齐） */
+const STATUS_META = {
+    0: ['封禁', 'red'],
+    1: ['正常', 'green'],
+    2: ['冻结', 'yellow'],
+};
+
+/**
+ * 会员列
+ * 原来是一串绿色日期，「永久 / 2027-03-01 / 点数·次数卡 / 未激活」混在一起很难扫。
+ * 现在统一成圆点标签 + 右侧到期日期（只到天，时分秒对「还剩多久」没有意义）。
+ * 剩 7 天内转橙，已过期转红。
+ */
+function vipCell(u) {
+    if (u.vip_text === '未激活') return dotag('未激活', 'gray');
+    if (u.vip_text === '永久') return dotag('永久', 'purple');
+    if (u.vip_text === '点数·次数卡') return dotag('点数卡', 'cyan');
+
+    const left = u.vip_expire - Math.floor(Date.now() / 1000);
+    const days = Math.ceil(left / 86400);
+    const color = !u.vip_valid ? 'red' : (days <= 7 ? 'orange' : 'green');
+    const tip = u.vip_valid ? `剩余 ${days} 天` : '已过期';
+    const day = String(u.vip_text || '').slice(0, 10);
+    return `<span class="vip-cell" title="${esc(tip + '（' + u.vip_text + '）')}">
+        ${dotag(u.vip_valid ? '有效' : '已过期', color)}
+        <small>${esc(day)}</small>
+    </span>`;
+}
+
+/** 设备占用：数字 + 迷你条，一眼看出谁快超限 */
+function deviceCell(u) {
+    const max = u.max_devices || 1;
+    const used = u.device_count || 0;
+    const pct = max > 0 ? used * 100 / max : 0;
+    return `<span class="dev-cell" title="${used}/${max} 台">
+        <b>${used}</b><span class="dev-sep">/</span><span class="dev-max">${max}</span>
+        ${miniBar(pct, `${used}/${max}`)}
+    </span>`;
+}
+
 async function render() {
     const st = pageState('user_list', DEFAULTS);
     const c = document.getElementById('content');
@@ -36,68 +70,95 @@ async function render() {
     groupCache = d.groups || [];
 
     const isSuper = S.admin && parseInt(S.admin.role, 10) === 1;
-    const rows = d.list.map(u => `
+    const rows = d.list.map(u => {
+        const [stText, stColor] = STATUS_META[u.status] || ['未知', 'gray'];
+        const statusHtml = u.status === 0 && u.ban_text
+            ? `${dotag('封禁', 'red', u.ban_text)}<small class="row-sub">${esc(u.ban_text)}</small>`
+            : dotag(stText, stColor);
+
+        return `
         <tr>
             ${rowCheckBox(u.id)}
-            <td>${u.id}</td>
-            <td><b>${esc(u.username)}</b>${u.nickname && u.nickname !== u.username
-                ? `<div style="font-size:12px;color:var(--text-faint)">${esc(u.nickname)}</div>` : ''}</td>
-            <td>${u.software_id > 0 ? tag(esc(u.software_name || ('软件#' + u.software_id)), 'blue')
+            <td class="mono" style="font-size:12.5px">${u.id}</td>
+            <td>${userCell(u.username, u.nickname && u.nickname !== u.username ? u.nickname : '')}</td>
+            <td>${u.software_id > 0
+                ? tag(u.software_name || ('软件#' + u.software_id), 'blue')
                 : tag('通用', 'gray')}</td>
-            <td>${u.status === 0 && u.ban_text
-                ? `<div>${tag('封禁', 'red')}</div><div style="font-size:11px;color:var(--text-faint);margin-top:2px">${esc(u.ban_text)}</div>`
-                : statusTag(u.status, { 0: ['封禁', 'red'], 1: ['正常', 'green'], 2: ['冻结', 'yellow'] })}</td>
-            <td>${u.vip_text === '未激活' ? tag('未激活', 'gray')
-                : (u.vip_valid ? tag(u.vip_text, 'green') : tag(u.vip_text, 'red'))}</td>
-            <td>${u.points}</td>
-            <td>${u.device_count}/${u.max_devices}</td>
-            <td class="mono">${esc(u.last_login_ip || '-')}</td>
-            <td class="mono" style="font-size:12px">${esc(u.created_at)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="detail" data-id="${u.id}">详情</button>
-                <button class="btn ghost sm" data-act="edit" data-id="${u.id}">编辑</button>
-                ${isSuper ? `<button class="btn danger sm" data-act="del" data-id="${u.id}" data-name="${esc(u.username)}">删除</button>` : ''}
+            <td>${statusHtml}</td>
+            <td>${vipCell(u)}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${u.points}</b></td>
+            <td>${deviceCell(u)}</td>
+            <td>${codePill(u.last_login_ip || '-')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(u.created_at)}">${esc(relTime(u.created_ts || u.created_at))}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="detail" data-id="${u.id}">详情</button>
+                <button class="link-btn" data-act="edit" data-id="${u.id}">编辑</button>
+                ${isSuper ? `<button class="link-btn danger" data-act="del" data-id="${u.id}" data-name="${esc(u.username)}">删除</button>` : ''}
             </td>
-        </tr>`).join('');
+        </tr>`;
+    }).join('');
 
     const swOpts = (d.softwares || []).map(s =>
         `<option value="${s.id}" ${st.sw == s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
+    // 概览：只在本页（未筛选）时展示全量口径，筛选后改显示「本次筛选命中」
+    const ov = d.overview || {};
+    const filtered = st.keyword !== '' || st.status !== '' || st.sw > 0;
+    const sum = summaryBar([
+        { label: filtered ? '筛选命中' : '用户总数', value: filtered ? d.total : (ov.total ?? d.total), icon: 'bi-people', color: 'blue' },
+        { label: '正常', value: ov.active ?? '—', icon: 'bi-person-check', color: 'green' },
+        { label: '封禁', value: ov.banned ?? '—', icon: 'bi-person-slash', color: 'red' },
+        { label: '今日新增', value: ov.today ?? '—', icon: 'bi-person-plus', color: 'purple' },
+        { label: '7 日内活跃', value: ov.active7 ?? '—', icon: 'bi-activity', color: 'cyan' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-people"></i>用户列表</h1>
+            <p>${PAGE_DESC.user_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="uBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="uBulkOp">
+                    <option value="status-on">批量解封</option>
+                    <option value="status-off">批量封禁</option>
+                    <option value="add-days">批量加时长</option>
+                    <option value="add-points">批量加点数</option>
+                    <option value="kick">批量下线</option>
+                    <option value="clear-devices">批量清空设备</option>
+                    ${isSuper ? '<option value="delete">批量删除</option>' : ''}
+                </select>
+                <button class="btn" id="uBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide ghost" id="uImport"><i class="bi bi-upload"></i>导入</button>
+            <button class="btn bulk-hide ghost" id="uExport"><i class="bi bi-download"></i>导出</button>
+            <button class="btn bulk-hide" id="uCreate"><i class="bi bi-plus-lg"></i>新增用户</button>
+        </div>
+    </div>
+
+    ${sum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>用户列表</h3>
+        <div class="card-head headless">
             <div class="toolbar">
-                <input id="uKw" placeholder="搜索用户名/邮箱/昵称" value="${esc(st.keyword)}">
+                <label for="uKw">关键词</label>
+                <input id="uKw" placeholder="搜索用户名 / 邮箱 / 昵称" value="${esc(st.keyword)}">
+                <label for="uStatus">状态</label>
                 <select id="uStatus">
                     <option value="">全部状态</option>
                     <option value="1" ${st.status === '1' ? 'selected' : ''}>正常</option>
                     <option value="0" ${st.status === '0' ? 'selected' : ''}>封禁</option>
                     <option value="2" ${st.status === '2' ? 'selected' : ''}>冻结</option>
                 </select>
+                <label for="uSw">归属</label>
                 <select id="uSw">
                     <option value="0">全部软件</option>
                     ${swOpts}
                 </select>
+                <span class="tb-sp"></span>
                 <button class="btn" id="uSearch">搜索</button>
                 <button class="btn ghost" id="uReset">重置</button>
-            </div>
-            <div class="acts">
-                <span id="uBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="uBulkOp">
-                        <option value="status-on">批量解封</option>
-                        <option value="status-off">批量封禁</option>
-                        <option value="add-days">批量加时长</option>
-                        <option value="add-points">批量加点数</option>
-                        <option value="kick">批量下线</option>
-                        <option value="clear-devices">批量清空设备</option>
-                        ${isSuper ? '<option value="delete">批量删除</option>' : ''}
-                    </select>
-                    <button class="btn" id="uBulkRun">执行</button>
-                </span>
-                <button class="btn bulk-hide ghost" id="uImport">导入</button>
-                <button class="btn bulk-hide ghost" id="uExport">导出</button>
-                <button class="btn bulk-hide success" id="uCreate">+ 新增用户</button>
             </div>
         </div>
 

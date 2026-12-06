@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { S, setToken, setSessionKey, useCookieSession, API_ENTRY } from './core/state.js';
 import { api, login } from './core/api.js';
 import { toast, confirmBox } from './core/ui.js';
@@ -18,7 +11,7 @@ const PAGES = [
     "group", "message", "feedback", "plan", "shop", "shop_setting", "shop_goods",
     "seller", "screenshot", "log", "files", "audit", "sec_report", "setting", "profile", "portal_web", "templates", "games",
     "system_update", "admins",
-    "rt_security",
+    "rt_security", "ip_ban",
 ];
 const pagesReady = Promise.all(
     PAGES.map(p => import(`./pages/${p}.js?v=${window.NB_V || ''}`).catch(() => {
@@ -769,7 +762,10 @@ function showSystemCheckError(msg) {
 function compareVersion(a, b) {
     const pa = (a || '0').replace(/^v/i, '').split('.').map(Number);
     const pb = (b || '0').replace(/^v/i, '').split('.').map(Number);
-    for (let i = 0; i < 3; i++) {
+    // 必须比完整段数：只比前三段会把 2.66.4.35 与 2.66.4.36 判成相等，
+    // 首页更新弹窗（checkUpdate）永远不触发（2.66.4.36 修复）。
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i++) {
         const va = pa[i] || 0, vb = pb[i] || 0;
         if (va < vb) return -1;
         if (va > vb) return 1;

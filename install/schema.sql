@@ -409,6 +409,24 @@ CREATE TABLE IF NOT EXISTS `nb_device_bans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='设备黑名单';
 
 -- ------------------------------------------------------------
+-- 16b. IP 黑名单（与设备黑名单互补）
+--      机器码可以重装/伪造，IP 是最后一道物理隔离；
+--      命中即拒绝，生效点在 api/index.php 限流之前。
+--      回环与内网地址由 lib/IpBan.php 拦截，不入库。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `nb_ip_bans` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ip`         VARCHAR(64)  NOT NULL,
+  `reason`     VARCHAR(255) DEFAULT NULL,
+  `admin_id`   INT UNSIGNED NOT NULL DEFAULT 0,
+  `expire_at`  INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0=永久',
+  `created_at` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ip` (`ip`),
+  KEY `idx_expire` (`expire_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IP黑名单';
+
+-- ------------------------------------------------------------
 -- 17. 每日接口调用配额计数表（按用户 + 日期）
 --     nb_groups.daily_quota > 0 时生效：该组每个用户每天可调用的
 --     客户端接口次数上限。配额的检查与自增在 lib/Quota.php 完成。

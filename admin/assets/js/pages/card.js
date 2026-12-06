@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api, apiDownload } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { pageState, resetPageState } from '../core/state.js';
 import { loading, empty, esc, tag, statusTag, downloadBlob, copyText } from '../core/util.js';
+import { dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import {
     openModal, closeModal, confirmBox, confirmPassword, toast,
     pager, bindPager, createSelection, checkAllBox, rowCheckBox,
@@ -20,6 +14,31 @@ let sel = null;
 
 
 let agentOptions = null;
+
+/** 卡密状态 → 圆点标签（0 未使用 / 1 已使用 / 2 已作废 / 3 已售出） */
+const CARD_STATUS = {
+    0: ['未使用', 'green'],
+    1: ['已使用', 'gray'],
+    2: ['已作废', 'red'],
+    3: ['已售出', 'yellow'],
+};
+
+/**
+ * 卡密值：等宽 + 可点击复制。
+ * 卡密是一长串，直接铺在表格里会把列撑爆，这里用胶囊截断，点击复制全文。
+ */
+function cardCodeCell(x) {
+    return `<span class="code-pill code-copy" data-copy="${esc(x.code)}"
+        title="点击复制：${esc(x.code)}">${esc(x.code)}</span>`;
+}
+
+/** 时长/点数：时长卡显示「30 天」，点数卡显示「100 点」，一眼能区分 */
+function specCell(x) {
+    if (x.type === 1) return `<b>${esc(x.duration_text)}</b>`;
+    if (x.type === 2) return `<b>${esc(x.duration_text)}</b> <small class="row-sub" style="display:inline">点</small>`;
+    if (x.type === 3) return `<b>${esc(x.duration_text)}</b> <small class="row-sub" style="display:inline">次</small>`;
+    return dotag('永久', 'purple');
+}
 
 
 
@@ -50,30 +69,39 @@ async function render() {
     const d = res.data;
     const isExtView = st.agent_id === 'ext';
 
-    const rows = d.list.map(x => `
+    const rows = d.list.map(x => {
+        const [stText, stColor] = x.is_ext
+            ? (x.status === 0 ? ['未售', 'green'] : ['已售', 'gray'])
+            : (CARD_STATUS[x.status] || ['未知', 'gray']);
+
+        return `
         <tr>
-            ${x.is_ext ? '<td></td>' : rowCheckBox(x.id)}
-            <td>${x.id}</td>
-            <td class="mono"><b>${esc(x.code)}</b></td>
-            ${x.is_ext ? '<td></td>' : `<td>${tag(esc(x.software_name || ('软件#' + x.software_id)), 'purple')}</td>`}
-            <td>${tag(x.type_text, 'blue')}</td>
-            <td>${esc(x.duration_text)}</td>
-            <td>${x.max_devices || '-'}</td>
-            <td>${x.group_name ? tag(x.group_name, 'purple') : '-'}</td>
-            <td>${x.is_ext ? tag('外部导入', 'yellow') : (x.agent_id > 0 ? tag(x.agent_name || ('代理#' + x.agent_id), 'yellow') : tag('官方', 'gray'))}</td>
-            <td>${x.is_ext ? (x.status === 0 ? tag('未售', 'green') : tag('已售', 'gray'))
-                : statusTag(x.status, { 0: ['未使用', 'green'], 1: ['已使用', 'gray'], 2: ['已作废', 'red'], 3: ['已售出', 'yellow'] })}</td>
-            <td>${esc(x.used_text || '-')}</td>
-            <td class="mono" style="font-size:12px">${esc(x.used_at)}</td>
-            <td>${esc(x.expire_text)}</td>
-            <td style="white-space:nowrap">${x.is_ext
-                ? (x.status === 0 ? `<button class="btn danger sm" data-act="del" data-id="${x.id}">删除</button>` : '<span style="color:var(--text-faint)">—</span>')
+            ${x.is_ext ? '<td class="col-check"></td>' : rowCheckBox(x.id)}
+            <td class="mono" style="font-size:12.5px">${x.id}</td>
+            <td>${cardCodeCell(x)}</td>
+            ${x.is_ext ? '<td></td>' : `<td>${tag(x.software_name || ('软件#' + x.software_id), 'purple')}</td>`}
+            <td>${dotag(x.type_text, x.type === 1 ? 'blue' : (x.type === 2 ? 'cyan' : (x.type === 3 ? 'orange' : 'purple')))}</td>
+            <td>${specCell(x)}</td>
+            <td>${x.max_devices ? `<b>${x.max_devices}</b> <span style="color:var(--text-faint)">台</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${x.group_name ? tag(x.group_name, 'purple') : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${x.is_ext
+                ? dotag('外部导入', 'yellow')
+                : (x.agent_id > 0 ? dotag(x.agent_name || ('代理#' + x.agent_id), 'orange') : dotag('官方', 'gray'))}</td>
+            <td>${dotag(stText, stColor)}</td>
+            <td>${x.used_text ? `<span class="mono" style="font-size:12px">${esc(x.used_text)}</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(x.used_at)}">${esc(relTime(x.used_at_ts || x.used_at))}</td>
+            <td style="font-size:12.5px">${x.expire_text === '永久'
+                ? dotag('永久', 'purple')
+                : `<span title="${esc(x.expire_text)}">${esc(String(x.expire_text).slice(0, 10))}</span>`}</td>
+            <td class="act-links">${x.is_ext
+                ? (x.status === 0 ? `<button class="link-btn danger" data-act="del" data-id="${x.id}">删除</button>` : '<span style="color:var(--text-disabled)">—</span>')
                 : `
-                <button class="btn ghost sm" data-act="detail" data-id="${x.id}">详情</button>
-                ${x.status === 0 ? `<button class="btn ghost sm" data-act="edit" data-id="${x.id}">编辑</button>` : ''}
-                ${x.status === 0 ? `<button class="btn danger sm" data-act="void" data-id="${x.id}">作废</button>` : ''}`}
+                <button class="link-btn" data-act="detail" data-id="${x.id}">详情</button>
+                ${x.status === 0 ? `<button class="link-btn" data-act="edit" data-id="${x.id}">编辑</button>` : ''}
+                ${x.status === 0 ? `<button class="link-btn danger" data-act="void" data-id="${x.id}">作废</button>` : ''}`}
             </td>
-        </tr>`).join('');
+        </tr>`;
+    }).join('');
 
     const batchTip = st.batch_id
         ? `<div class="hint" style="padding:8px 20px;background:var(--primary-bg);color:var(--primary-strong)">
@@ -81,12 +109,43 @@ async function render() {
              <button class="btn ghost sm" id="kClearBatch" style="margin-left:8px">显示全部</button>
            </div>` : '';
 
+    const ov = d.overview || {};
+    const sum = summaryBar([
+        { label: '卡密总数', value: ov.total ?? d.total, icon: 'bi-credit-card', color: 'blue' },
+        { label: '未使用', value: ov.unused ?? '—', icon: 'bi-check2-circle', color: 'green' },
+        { label: '已使用', value: ov.used ?? '—', icon: 'bi-person-check', color: 'cyan' },
+        { label: '已作废', value: ov.voided ?? '—', icon: 'bi-x-circle', color: 'red' },
+        { label: '已售出', value: ov.sold ?? '—', icon: 'bi-bag-check', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-key"></i>卡密管理</h1>
+            <p>${PAGE_DESC.card_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="kBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="kBulkOp">
+                    ${isExtView ? '' : '<option value="void">批量作废</option><option value="copy">复制卡密</option><option value="extend">批量延长有效期</option>'}
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="kBulkRun">执行</button>
+            </span>
+            <button class="btn ghost bulk-hide" id="kExtCards"><i class="bi bi-box-arrow-in-down"></i>外部卡密</button>
+            <button class="btn ghost bulk-hide" id="kExport"><i class="bi bi-download"></i>导出</button>
+            <button class="btn bulk-hide" id="kGen"><i class="bi bi-plus-lg"></i>生成卡密</button>
+        </div>
+    </div>
+
+    ${sum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>卡密列表</h3>
+        <div class="card-head headless">
             <div class="toolbar">
+                <label for="kKw">关键词</label>
                 <input id="kKw" placeholder="搜索卡密" value="${esc(st.keyword)}">
+                <label for="kStatus">状态</label>
                 <select id="kStatus">
                     <option value="">全部状态</option>
                     <option value="0" ${st.status === '0' ? 'selected' : ''}>未使用</option>
@@ -94,6 +153,7 @@ async function render() {
                     <option value="2" ${st.status === '2' ? 'selected' : ''}>已作废</option>
                     <option value="3" ${st.status === '3' ? 'selected' : ''}>已售出</option>
                 </select>
+                <label for="kType">类型</label>
                 <select id="kType">
                     <option value="0">全部类型</option>
                     <option value="1" ${st.type == 1 ? 'selected' : ''}>时长卡</option>
@@ -101,6 +161,7 @@ async function render() {
                     <option value="3" ${st.type == 3 ? 'selected' : ''}>次数卡</option>
                     <option value="4" ${st.type == 4 ? 'selected' : ''}>永久卡</option>
                 </select>
+                <label for="kAgent">来源</label>
                 <select id="kAgent">
                     <option value="">全部来源</option>
                     <option value="0" ${String(st.agent_id) === '0' ? 'selected' : ''}>官方直发</option>
@@ -108,17 +169,9 @@ async function render() {
                     ${(agentOptions || []).map(a =>
                         `<option value="${a.id}" ${String(st.agent_id) === String(a.id) ? 'selected' : ''}>代理：${esc(a.name)}</option>`).join('')}
                 </select>
+                <span class="tb-sp"></span>
                 <button class="btn" id="kSearch">搜索</button>
-                <span id="kBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="kBulkOp">
-                        ${isExtView ? '' : '<option value="void">批量作废</option><option value="copy">复制卡密</option><option value="extend">批量延长有效期</option>'}
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="kBulkRun">执行</button>
-                </span>
-                <button class="btn ghost bulk-hide" id="kExtCards">外部卡密</button>
-                <button class="btn ghost bulk-hide" id="kExport">导出</button>
-                <button class="btn success bulk-hide" id="kGen">+ 生成卡密</button>
+                <button class="btn ghost" id="kReset">重置</button>
             </div>
         </div>
         ${batchTip}
@@ -142,11 +195,22 @@ async function render() {
         if (e.key === 'Enter') doSearch();
     });
     document.getElementById('kSearch').addEventListener('click', doSearch);
+    document.getElementById('kReset').addEventListener('click', () => {
+        resetPageState('card_list', DEFAULTS);
+        render();
+    });
     document.getElementById('kExtCards').addEventListener('click', () => extCardsView());
     document.getElementById('kExport').addEventListener('click', () => cardExport());
     document.getElementById('kGen').addEventListener('click', () => cardGenerate());
     const cb = document.getElementById('kClearBatch');
     if (cb) cb.addEventListener('click', () => { st.batch_id = 0; render(); });
+
+    // 点卡密胶囊即复制（原来要先勾选再走批量复制，多两步）
+    c.querySelectorAll('.code-copy').forEach(el => {
+        el.addEventListener('click', () => {
+            copyText(el.dataset.copy).then(() => toast('已复制卡密'));
+        });
+    });
 
     c.querySelectorAll('[data-act]').forEach(b => {
         b.addEventListener('click', () => {

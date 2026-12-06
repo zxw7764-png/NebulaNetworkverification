@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, codePill, relTime } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast,
          createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
@@ -42,62 +36,77 @@ async function render() {
         return `
         <tr>
             ${rowCheckBox(o.id)}
-            <td><code class="mono">${esc(o.order_no)}</code></td>
-            <td><b>${esc(o.plan_name)}</b><div class="sub">${esc(o.spec_text)}</div></td>
+            <td>${codePill(o.order_no)}</td>
+            <td>
+                <span class="u-main">
+                    <b class="u-name">${esc(o.plan_name)}</b>
+                    <small class="u-sub">${esc(o.spec_text)}</small>
+                </span>
+            </td>
             <td>${tag(o.software_name || '未知', 'gray')}</td>
-            <td><b class="price-text">&yen;${esc(o.amount_text)}</b></td>
+            <td><span class="price-text">&yen;${esc(o.amount_text)}</span></td>
             <td>${o.pay_type === 1
-                    ? tag(esc(o.pay_type_text || '易支付'), 'blue')
-                    : tag('人工', 'yellow')}</td>
-            <td>${tag(stTag[0], stTag[1])}</td>
+                    ? dotag(esc(o.pay_type_text || '易支付'), 'blue')
+                    : dotag('人工', 'orange')}</td>
+            <td>${dotag(stTag[0], stTag[1])}</td>
             <td>${o.card_code
-                    ? `<code class="mono">${esc(o.card_code)}</code>`
-                    : `<span class="sub">${esc(o.remark || '-')}</span>`}</td>
-            <td class="sub">${esc(o.contact || '-')}</td>
-            <td class="sub">${esc(o.created_at)}</td>
-            <td style="white-space:nowrap">
+                    ? codePill(o.card_code)
+                    : `<span style="font-size:12.5px;color:var(--text-faint)">${esc(o.remark || '-')}</span>`}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${esc(o.contact || '-')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(o.created_at)}">${esc(relTime(o.created_ts || o.created_at))}</td>
+            <td class="act-links">
                 ${o.status === 0 || o.status === 3 ? `
-                    <button class="btn success sm" data-act="deliver" data-id="${o.id}">确认发卡</button>
-                    <button class="btn ghost sm" data-act="manual" data-id="${o.id}">补发</button>
-                    <button class="btn danger sm" data-act="close" data-id="${o.id}">关闭</button>` : ''}
-                ${o.status === 1 ? `<span class="sub">${esc(o.delivered_at)} 发卡</span>` : ''}
-                ${o.status === 2 ? `<span class="sub">已关闭</span>` : ''}
+                    <button class="link-btn" data-act="deliver" data-id="${o.id}">确认发卡</button>
+                    <button class="link-btn" data-act="manual" data-id="${o.id}">补发</button>
+                    <button class="link-btn danger" data-act="close" data-id="${o.id}">关闭</button>` : ''}
+                ${o.status === 1 ? `<span style="font-size:12px;color:var(--text-faint)">${esc(o.delivered_at)} 发卡</span>` : ''}
+                ${o.status === 2 ? '<span style="font-size:12px;color:var(--text-faint)">已关闭</span>' : ''}
             </td>
         </tr>`;
     }).join('');
 
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-cart-check"></i>订单管理</h1>
+            <p>${PAGE_DESC.shop_order_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="shopBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="shopBulkOp">
+                    <option value="deliver">批量发卡</option>
+                    <option value="close">批量关闭</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="shopBulkRun">执行</button>
+            </span>
+        </div>
+    </div>
+
     <div class="stats">
         <div class="stat"><div class="label">今日订单</div><div class="value">${st.today_count || 0}</div><div class="extra">今日 00:00 起</div></div>
         <div class="stat"><div class="label">今日收款</div><div class="value">&yen;${Number((st.today_paid || 0) / 100).toFixed(2)}</div><div class="extra">今日 00:00 起</div></div>
         <div class="stat"><div class="label">待支付</div><div class="value">${st.pending || 0}</div><div class="extra">超 30 分钟自动关闭</div></div>
         <div class="stat"><div class="label">人工待处理</div><div class="value">${st.manual || 0}</div><div class="extra">需人工确认收款</div></div>
     </div>
+
     <div class="card">
-            <div class="card-head">
-                <h3>订单管理</h3>
-                <div class="acts">
-                    <span id="shopBulkBox" hidden class="bulk-inline" data-count="0">
-                        <select id="shopBulkOp">
-                            <option value="deliver">批量发卡</option>
-                            <option value="close">批量关闭</option>
-                            <option value="delete">批量删除</option>
-                        </select>
-                        <button class="btn" id="shopBulkRun">执行</button>
-                    </span>
-                    <div class="toolbar">
-                        <select id="shopStatus">
-                            <option value="">全部状态</option>
-                            <option value="0" ${curStatus === '0' ? 'selected' : ''}>待支付</option>
-                            <option value="1" ${curStatus === '1' ? 'selected' : ''}>已发卡</option>
-                            <option value="2" ${curStatus === '2' ? 'selected' : ''}>已关闭</option>
-                            <option value="3" ${curStatus === '3' ? 'selected' : ''}>人工待处理</option>
-                        </select>
-                        <input id="shopKw" placeholder="订单号 / 联系方式 / 流水号" value="${esc(curKw)}">
-                        <button class="btn sm" id="shopSearch">查询</button>
-                    </div>
-                </div>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="shopStatus">状态</label>
+                <select id="shopStatus">
+                    <option value="">全部状态</option>
+                    <option value="0" ${curStatus === '0' ? 'selected' : ''}>待支付</option>
+                    <option value="1" ${curStatus === '1' ? 'selected' : ''}>已发卡</option>
+                    <option value="2" ${curStatus === '2' ? 'selected' : ''}>已关闭</option>
+                    <option value="3" ${curStatus === '3' ? 'selected' : ''}>人工待处理</option>
+                </select>
+                <label for="shopKw">关键词</label>
+                <input id="shopKw" placeholder="订单号 / 联系方式 / 流水号" value="${esc(curKw)}">
+                <span class="tb-sp"></span>
+                <button class="btn" id="shopSearch">查询</button>
             </div>
+        </div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

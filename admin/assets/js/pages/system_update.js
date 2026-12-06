@@ -214,6 +214,7 @@ async function loadPrecheck(latest, currentVer) {
     const modified = Array.isArray(d.modified) ? d.modified : [];
     const deleted = Array.isArray(d.deleted) ? d.deleted : [];
     const hasHash = !!d.has_hash;
+    const hasBase = !!d.has_base;
 
     const stat = (label, val, color) => `
         <div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px">
@@ -232,7 +233,9 @@ async function loadPrecheck(latest, currentVer) {
             <div style="padding:14px 16px;background:rgba(245,158,11,.08);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                 <div style="font-size:13px;color:var(--tg-yellow-fg)">
                     <b>检测到 ${modified.length} 个文件在本地被修改过</b>
-                    <div style="font-size:12px;color:var(--text-sub);margin-top:4px">默认勾选「保留」——不覆盖这些文件。取消勾选则用新版本覆盖（原文件仍会备份）。</div>
+                    <div style="font-size:12px;color:var(--text-sub);margin-top:4px">${hasBase
+                        ? '已比对官方上一版基线：与官方版本一致的文件已自动视为正常更新，以下列出的才是真实本地改动。'
+                        : '默认勾选「保留」——不覆盖这些文件。取消勾选则用新版本覆盖（原文件仍会备份）。'}</div>
                 </div>
                 <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-sub);cursor:pointer;white-space:nowrap">
                     <input type="checkbox" id="suKeepAll" checked> 全部保留
@@ -271,7 +274,7 @@ async function loadPrecheck(latest, currentVer) {
 
     wrap.innerHTML = `<div class="card">
         <div class="card-head">
-            <h3>升级影响预检 ${hasHash ? tag('已比对逐文件哈希', 'green') : tag('无哈希基线', 'yellow')}</h3>
+            <h3>升级影响预检 ${hasHash ? tag(hasBase ? '已比对官方基线' : '已比对逐文件哈希', 'green') : tag('无哈希基线', 'yellow')}</h3>
         </div>
         <div class="card-body">
             ${noHashWarn}

@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api, uploadHeaders } from '../core/api.js';
 import { API_ENTRY, extraHeaders } from '../core/state.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { dotag, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, checkAllBox, rowCheckBox, createSelection } from '../core/ui.js';
 
 register('shop_goods', render);
@@ -70,7 +64,15 @@ const specText = p => {
 
 async function render() {
     const c = document.getElementById('content');
+    // 页头只在这里画一次：三个 tab（发卡商品 / 分类 / 卡类型）共用，
+    // 各 tab 的渲染函数只负责写 #gWrap，不要再自己画页头（否则会出现双层标题）。
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-box-seam"></i>商品管理</h1>
+            <p>${PAGE_DESC.shop_goods || ''}</p>
+        </div>
+    </div>
     <div class="tabs" id="gTabs">
         <button type="button" data-t="goods"${curTab === 'goods' ? ' class="on"' : ''}>发卡商品</button>
         <button type="button" data-t="cats"${curTab === 'cats' ? ' class="on"' : ''}>分类</button>
@@ -426,26 +428,59 @@ async function renderGoods() {
     const rows = shown.map(p => `
         <tr>
             ${rowCheckBox(p.id)}
-            <td>${p.id}</td>
-            <td><b>${esc(p.shop_name || p.name)}</b>${p.badge ? ' ' + tag(p.badge, 'yellow') : ''}${p.shop_category ? ` <span class="sub">（${esc(p.shop_category)}）</span>` : ''}${p.shop_software_id ? ` <span class="sub">· ${esc(swName(p.shop_software_id))}专属</span>` : ''}${p.deliver_software_id > 1 ? ` <span class="sub">· 卡密归「${esc(swName(p.deliver_software_id))}」</span>` : ''}</td>
-            <td>${p.shop_status === 1 ? tag('在售', 'green') : tag('未上架', 'gray')}</td>
-            <td>${p.highlight === 1 ? tag('推荐', 'yellow') : '<span class="sub">-</span>'}</td>
-            <td><b class="price-text">${priceCell(p)}</b></td>
-            <td class="sub">${p.card_source === 1 ? '外部卡密（导入发货）' : specText(p)}</td>
+            <td class="mono" style="font-size:12.5px">${p.id}</td>
+            <td>
+                <span class="u-cell">
+                    <span class="uav" style="background:${p.highlight === 1 ? 'var(--tg-orange-fg)' : 'var(--primary)'}">
+                        ${esc((p.shop_name || p.name || '?').slice(0, 1))}
+                    </span>
+                    <span class="u-main">
+                        <b class="u-name">${esc(p.shop_name || p.name)}${p.badge ? ` <span class="tag orange" style="height:18px;font-size:11px">${esc(p.badge)}</span>` : ''}</b>
+                        <small class="u-sub">${[
+                            p.shop_category ? esc(p.shop_category) : '',
+                            p.shop_software_id ? esc(swName(p.shop_software_id)) + '专属' : '',
+                            p.deliver_software_id > 1 ? '卡密归「' + esc(swName(p.deliver_software_id)) + '」' : '',
+                        ].filter(Boolean).join(' · ') || '-'}</small>
+                    </span>
+                </span>
+            </td>
+            <td>${p.shop_status === 1 ? dotag('在售', 'green') : dotag('未上架', 'gray')}</td>
+            <td>${p.highlight === 1 ? dotag('推荐', 'orange') : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td><span class="price-text">${priceCell(p)}</span></td>
+            <td style="font-size:12.5px;color:var(--text-sub)">${p.card_source === 1 ? '外部卡密（导入发货）' : specText(p)}</td>
             <td>${p.shop_status === 1
-                ? (p.stock > 0 ? tag('库存 ' + p.stock, 'green') : tag('缺货', 'yellow'))
-                : tag('-', 'gray')}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-id="${p.id}">配置发卡</button>${p.card_source === 1 ? ` <button class="btn sm" data-imp="${p.id}">导入卡密</button>` : ''}
-                <button class="btn ${p.shop_status === 1 ? '' : 'success'} sm" data-tg="${p.id}">${p.shop_status === 1 ? '下架' : '上架'}</button>
+                ? (p.stock > 0 ? dotag('库存 ' + p.stock, 'green') : dotag('缺货', 'orange'))
+                : dotag('-', 'gray')}</td>
+            <td class="act-links">
+                <button class="link-btn" data-id="${p.id}">配置发卡</button>${p.card_source === 1 ? ` <button class="link-btn" data-imp="${p.id}">导入卡密</button>` : ''}
+                <button class="link-btn ${p.shop_status === 1 ? 'danger' : ''}" data-tg="${p.id}">${p.shop_status === 1 ? '下架' : '上架'}</button>
             </td>
         </tr>`).join('');
 
+    const onSale = shown.filter(x => x.shop_status === 1).length;
+    const outStock = shown.filter(x => x.shop_status === 1 && !(x.stock > 0)).length;
+    const gSum = summaryBar([
+        { label: '商品总数', value: shown.length, icon: 'bi-box-seam', color: 'blue' },
+        { label: '在售', value: onSale, icon: 'bi-shop', color: 'green' },
+        { label: '未上架', value: shown.length - onSale, icon: 'bi-eye-slash', color: 'gray' },
+        { label: '缺货', value: outStock, icon: 'bi-exclamation-triangle', color: 'orange' },
+    ]);
+
     c.innerHTML = `
+    ${gSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>商品管理</h3>
-            <div class="acts">
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="gCat">分类</label>
+                <select id="gCat">
+                    <option value="">全部分类</option>
+                    ${cats.map(ct => `<option value="${esc(ct)}" ${curCat === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+                    <option value="__none__" ${curCat === '__none__' ? 'selected' : ''}>未分类</option>
+                </select>
+                <label for="gKw">关键词</label>
+                <input id="gKw" placeholder="搜索商品名 / 分类" value="${esc(curGKw)}">
+                <span class="tb-sp"></span>
                 <span id="gBulkBox" hidden class="bulk-inline" data-count="0">
                     <select id="gBulkOp">
                         <option value="on">批量上架</option>
@@ -454,19 +489,10 @@ async function renderGoods() {
                     </select>
                     <button class="btn" id="gBulkRun">执行</button>
                 </span>
-                <div class="toolbar">
-                    <select id="gCat">
-                        <option value="">全部分类</option>
-                        ${cats.map(ct => `<option value="${esc(ct)}" ${curCat === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
-                        <option value="__none__" ${curCat === '__none__' ? 'selected' : ''}>未分类</option>
-                    </select>
-                    <input id="gKw" placeholder="搜索商品名 / 分类" value="${esc(curGKw)}">
-                    <button class="btn" id="gSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="gNew">+ 新增发卡商品</button>
+                <button class="btn" id="gSearch">搜索</button>
+                <button class="btn bulk-hide" id="gNew"><i class="bi bi-plus-lg"></i>新增商品</button>
             </div>
         </div>
-        <div class="card-body"><div class="hint">这里只管发卡侧配置（上架 / 售价 / 挂卡规格 / 分类陈列），与「商品与交易 → 价格套餐」的启停互相独立——官网首页只看价格套餐的启用状态，发卡商店只看这里的上架状态。</div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr>

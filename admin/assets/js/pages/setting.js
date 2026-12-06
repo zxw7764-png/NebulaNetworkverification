@@ -1,10 +1,3 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api, apiDownload, uploadHeaders } from '../core/api.js';
 import { register } from '../core/router.js';
 import { loading, esc, tag, downloadBlob, copyText } from '../core/util.js';
@@ -170,13 +163,14 @@ async function render() {
                 <div class="hint">官网「价格套餐 → 立即购买」弹窗展示；邮箱与网址会渲染成可点链接，其余提供复制按钮</div>
             </div>
         </div>
-        <div class="field"><label>全局 Logo（官网 / 发卡网 / 管理后台共用）</label>
+        <div class="field">
+            <label>官网 / 发卡网 Logo</label>
             <div class="logo-row">
                 <input id="stLogo" value="${esc(s.shop_logo || '')}" placeholder="https://... 或上传（留空用默认 logo.png）">
-                <button type="button" class="btn ghost sm" id="stLogoUpload">上传图片</button>
-                <button type="button" class="btn sm" id="stSaveLogo" ${can('settings.business') ? '' : 'disabled'}>保存 Logo</button>
+                <button type="button" class="btn ghost sm" data-logo-upload="stLogo">上传图片</button>
+                <button type="button" class="btn sm" id="stSaveLogo" ${can('settings.business') ? '' : 'disabled'}>保存</button>
             </div>
-            <div class="hint" id="stLogoHint">jpg / png / gif / webp，5MB 以内；上传后点右侧「保存 Logo」生效</div>
+            <div class="hint" id="stLogoHint">官网首页、发卡网、代理商后台共用（<b>管理后台的图标固定，不随这里变化</b>）。jpg / png / gif / webp，5MB 以内</div>
         </div>
         <div class="row2">
             <div class="field"><label>开放注册</label>${boolSel('stReg', s.register_enable)}</div>
@@ -607,17 +601,19 @@ async function render() {
         }
     });
 
-    const logoBtn = document.getElementById('stLogoUpload');
-    if (logoBtn) {
-        logoBtn.addEventListener('click', () => {
+    // Logo 上传：两个设置项共用一套逻辑，按钮上标 data-logo-upload=<目标 input id>
+    const hintOf = { stLogo: 'stLogoHint' };
+    document.querySelectorAll('[data-logo-upload]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.logoUpload;
             const inp = document.createElement('input');
             inp.type = 'file';
             inp.accept = 'image/jpeg,image/png,image/gif,image/webp';
             inp.onchange = async () => {
                 const f = inp.files && inp.files[0];
                 if (!f) return;
-                logoBtn.disabled = true;
-                logoBtn.textContent = '上传中…';
+                btn.disabled = true;
+                btn.textContent = '上传中…';
                 try {
                     const fd = new FormData();
                     fd.append('file', f);
@@ -629,29 +625,31 @@ async function render() {
                     });
                     const j = await res.json();
                     if (j.code !== 0) throw new Error(j.msg || '上传失败');
-                    const logo = document.getElementById('stLogo');
-                    if (logo) logo.value = (j.data || {}).url || '';
-                    const hint = document.getElementById('stLogoHint');
-                    if (hint) hint.textContent = '已上传：' + ((j.data || {}).url || '') + '，点「保存 Logo」生效';
+                    const el = document.getElementById(targetId);
+                    if (el) el.value = (j.data || {}).url || '';
+                    const hint = document.getElementById(hintOf[targetId] || '');
+                    if (hint) hint.textContent = '已上传：' + ((j.data || {}).url || '') + '，点右侧「保存」生效';
                 } catch (e) {
                     toast(e.message || '上传失败', 'err');
                 } finally {
-                    logoBtn.disabled = false;
-                    logoBtn.textContent = '上传图片';
+                    btn.disabled = false;
+                    btn.textContent = '上传图片';
                 }
             };
             inp.click();
         });
-    }
+    });
 
-    const saveLogoBtn = document.getElementById('stSaveLogo');
-    if (saveLogoBtn) {
-        saveLogoBtn.addEventListener('click', async () => {
-            const url = document.getElementById('stLogo').value.trim();
-            const res = await api('shop_setting_save', { settings: { shop_logo: url } });
-            if (res.code === 0) toast('Logo 已保存');
+    const bindLogoSave = (btnId, inputId, key, label) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+            const url = document.getElementById(inputId).value.trim();
+            const res = await api('shop_setting_save', { settings: { [key]: url } });
+            if (res.code === 0) toast(label + '已保存');
         });
-    }
+    };
+    bindLogoSave('stSaveLogo', 'stLogo', 'shop_logo', '官网 Logo');
 
     document.getElementById('stSaveBiz').addEventListener('click', saveBusiness);
     document.getElementById('stSaveSec').addEventListener('click', saveSecurity);

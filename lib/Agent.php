@@ -1029,6 +1029,8 @@ class Agent
             'last_login_ip'    => (string) ($agent['last_login_ip'] ?? ''),
             'last_login_text'  => !empty($agent['last_login_time']) ? Util::date((int) $agent['last_login_time']) : '',
             'created_at_text'  => !empty($agent['created_at']) ? Util::date((int) $agent['created_at']) : '',
+            'created_at_ts'    => (int) ($agent['created_at'] ?? 0),
+            'last_login_ts'    => (int) ($agent['last_login_time'] ?? 0),
         ];
     }
 

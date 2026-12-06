@@ -1,27 +1,31 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 /**
  * 防护配置后台页面（§37-§45）
- * 复合页：概览 / 安全事件 / 风险会话 / 风险设备 / 防护策略
+ * ------------------------------------------------------------------
+ * 2026-12-06 整合：安全事件 / 风险会话 / 风险设备 原本是三个独立子页，
+ * 内容高度相关（都围绕「谁在作弊」），拆开看要来回切菜单。现在合并成
+ * 「防护总览」页内的三个 tab，顶部共用一条概览数字；「防护策略」保持独立
+ * （它是配置而不是监控）。
+ *
+ * 旧页面 id（rt_event_list / rt_risk_sessions / rt_risk_devices）仍然注册，
+ * 直接跳转时会自动落到对应 tab —— 外部收藏的旧链接不会失效。
  */
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, esc, tag, empty, ts2str } from '../core/util.js';
 import { pageState } from '../core/state.js';
+import { avatar, dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import { toast, confirmBox, openModal, closeModal, pager, bindPager, createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
-// 注册复合页主入口 → 默认显示概览
-register('rt_security', renderOverview);
-register('rt_overview', renderOverview);
-register('rt_event_list', renderEventList);
-register('rt_risk_sessions', renderRiskSessions);
-register('rt_risk_devices', renderRiskDevices);
+// 统一入口：rt_security（菜单）/ rt_overview（默认 tab）
+register('rt_security', () => renderShell('overview'));
+register('rt_overview', () => renderShell('overview'));
+register('rt_event_list', () => renderShell('events'));
+register('rt_risk_sessions', () => renderShell('sessions'));
+register('rt_risk_devices', () => renderShell('devices'));
 register('rt_policy_list', renderPolicyList);
+
+/** 当前 tab（overview / events / sessions / devices），切 tab 时保留 */
+let rtTab = 'overview';
 
 const EVENT_TYPES = [
     'CODE_INTEGRITY_FAIL', 'CODE_PATCH', 'GUARDED_CODE_FAIL',
@@ -71,10 +75,87 @@ function actionLabel(action) {
 }
 
 // ============================================================
+// 0. 统一外壳：页头 + 概览条 + 页内 tab
+// ============================================================
+const RT_TABS = [
+    { id: 'overview', name: '防护概览', icon: 'bi-speedometer2' },
+    { id: 'events',   name: '安全事件', icon: 'bi-list-check' },
+    { id: 'sessions', name: '风险会话', icon: 'bi-exclamation-octagon' },
+    { id: 'devices',  name: '风险设备', icon: 'bi-pc-display' },
+];
+
+/**
+ * 渲染外壳并把某个 tab 的内容塞进 #rtBody。
+ * 各 tab 的渲染函数（renderOverview / renderEventList / ...）只负责写 #rtBody，
+ * 不再自己画卡片头和页头 —— 三层嵌套标题是上一版最难读的地方。
+ */
+async function renderShell(tab) {
+    if (tab) rtTab = tab;
+    const c = document.getElementById('content');
+    c.innerHTML = loading();
+
+    // 概览数字：一次拉取，四个 tab 共用（避免切 tab 时数字跳变）
+    const ov = await api('rt_overview', {}, true).catch(() => null);
+    const st = (ov && ov.code === 0) ? (ov.data.stats || {}) : {};
+
+    const sum = summaryBar([
+        { label: '今日事件', value: st.events_today || 0, icon: 'bi-shield-exclamation', color: 'blue' },
+        { label: '严重', value: st.critical_today || 0, icon: 'bi-x-octagon', color: 'red' },
+        { label: '高危', value: st.high_today || 0, icon: 'bi-exclamation-triangle', color: 'orange' },
+        { label: '中危', value: st.medium_today || 0, icon: 'bi-info-circle', color: 'yellow' },
+        { label: '阻断会话', value: st.blocked_sessions || 0, icon: 'bi-slash-circle', color: 'purple' },
+    ]);
+
+    c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-shield-check"></i>防护中心</h1>
+            <p>${PAGE_DESC.rt_security || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <button class="btn ghost" id="rtRefresh"><i class="bi bi-arrow-clockwise"></i>刷新</button>
+        </div>
+    </div>
+
+    ${sum}
+
+    <div class="tabs" id="rtTabs">
+        ${RT_TABS.map(t => `<button data-rt-tab="${t.id}"${t.id === rtTab ? ' class="on"' : ''}>
+            <i class="bi ${t.icon}" style="margin-right:5px;font-size:12px"></i>${t.name}
+        </button>`).join('')}
+    </div>
+
+    <div id="rtBody">${loading()}</div>`;
+
+    c.querySelectorAll('[data-rt-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.rtTab;
+            if (id === rtTab) return;
+            rtTab = id;
+            c.querySelectorAll('[data-rt-tab]').forEach(b => b.classList.toggle('on', b.dataset.rtTab === id));
+            renderTab();
+        });
+    });
+    document.getElementById('rtRefresh').addEventListener('click', () => renderShell(rtTab));
+
+    await renderTab();
+}
+
+/** 把当前 tab 渲染进 #rtBody */
+async function renderTab() {
+    const body = document.getElementById('rtBody');
+    if (!body) return;
+    if (rtTab === 'events') return renderEventList(body);
+    if (rtTab === 'sessions') return renderRiskSessions(body);
+    if (rtTab === 'devices') return renderRiskDevices(body);
+    return renderOverview(body);
+}
+
+// ============================================================
 // 1. 概览（§38）
 // ============================================================
-async function renderOverview() {
-    const c = document.getElementById('content');
+async function renderOverview(body) {
+    const c = body || document.getElementById('rtBody');
     c.innerHTML = loading();
 
     const res = await api('rt_overview', {}, true);
@@ -86,14 +167,6 @@ async function renderOverview() {
     const s = res.data.stats || {};
     const dist = res.data.type_distribution || [];
     const recent = res.data.recent_events || [];
-
-    const statCards = [
-        { label: '今日安全事件', value: s.events_today || 0, icon: 'bi-shield-exclamation', cls: 'c1', iconCls: 'c-blue' },
-        { label: '严重', value: s.critical_today || 0, icon: 'bi-x-octagon', cls: 'c4', iconCls: 'c-red' },
-        { label: '高危', value: s.high_today || 0, icon: 'bi-exclamation-triangle', cls: 'c3', iconCls: 'c-orange' },
-        { label: '中危', value: s.medium_today || 0, icon: 'bi-info-circle', cls: 'c3', iconCls: 'c-yellow' },
-        { label: '阻断会话', value: s.blocked_sessions || 0, icon: 'bi-slash-circle', cls: 'c4', iconCls: 'c-red' },
-    ];
 
     const distRows = dist.map(d => `<tr><td><b>${esc(eventLabel(d.event_type))}</b></td><td>${d.cnt}</td></tr>`).join('');
 
@@ -107,16 +180,13 @@ async function renderOverview() {
             <td>${ts2str(e.created_at)}</td>
         </tr>`).join('');
 
+    // 顶部概览条已经显示同一批数字（今日/严重/高危/中危/阻断），
+    // 这里不再重复画统计卡，直接进分布 + 最近事件，避免一屏两组一样的数。
+    // 两张卡等高：网格子项拉伸 + 卡片内部纵向 flex，让空态在剩余空间里居中。
+    // 此前两张卡各自按内容高度撑开，右侧「最近事件」列多一行表头就比左边高，
+    // 底部对不齐（截图反馈的问题）。
     c.innerHTML = `
-    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-bottom:20px">
-        ${statCards.map(sc => `
-            <div class="stat ${sc.cls}">
-                <div class="label">${sc.label}</div>
-                <div class="value">${sc.value}</div>
-                <div class="s-ico ${sc.iconCls || ''}"><i class="bi ${sc.icon}"></i></div>
-            </div>`).join('')}
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="rt-pair">
         <div class="card">
             <div class="card-head"><h3><i class="bi bi-pie-chart"></i> 事件类型分布</h3></div>
             <div class="table-wrap">
@@ -140,10 +210,53 @@ async function renderOverview() {
 // 2. 安全事件（§39 §40）
 // ============================================================
 let evSel = null;   // createSelection 实例（每次渲染重建）
+let rsSel = null;   // 风险会话
+let rdSel = null;   // 风险设备
 
-async function renderEventList() {
-    const c = document.getElementById('content');
-    const ps = pageState('rt_event_list', { page: 1, size: 20, event_type: '', risk_level: '', handled: '' });
+/**
+ * 风险会话 / 风险设备共用的批量处置。
+ * 后端按 scope 决定 ids 是会话 id 还是设备 id，再从中取出 IP / 机器码 / 用户。
+ */
+const RISK_OP_META = {
+    ban_ip:      ['封禁 IP',   true],
+    ban_device:  ['拉黑设备', true],
+    kick:        ['踢下线',   false],
+    freeze_user: ['冻结用户', false],
+    ban_user:    ['封禁用户', true],
+    unblock:     ['解除风险', false],
+};
+
+async function runRiskBatch(scope, ids, op, duration) {
+    const meta = RISK_OP_META[op] || [op, false];
+    const [label, timed] = meta;
+    const dur = parseInt(duration || '0', 10);
+
+    let tip = `确定对选中的 ${ids.length} 条记录执行「${label}」？`;
+    if (timed) {
+        tip += dur > 0 ? `\n时长：${dur} 天` : '\n时长：永久';
+    }
+    if (op === 'ban_ip') {
+        tip += '\n\n注意：封禁 IP 会同时踢掉该 IP 上的所有在线会话，内网 / 回环地址会被跳过。';
+    }
+
+    confirmBox(label, tip, async () => {
+        const res = await api('rt_risk_batch', {
+            scope, ids, op,
+            duration: timed ? dur : 0,
+            unit: 'day',
+        });
+        if (res.code === 0) {
+            toast(res.msg || '已执行', 'ok');
+            if (scope === 'session' && rsSel) rsSel.clear();
+            if (scope === 'device' && rdSel) rdSel.clear();
+            renderTab();
+        }
+    });
+}
+
+async function renderEventList(body) {
+    const c = body || document.getElementById('rtBody') || document.getElementById('content');
+    const ps = pageState('rt_event_list', { page: 1, size: 20, event_type: '', risk_level: '', handled: '', kw: '' });
     c.innerHTML = loading();
 
     const res = await api('rt_event_list', {
@@ -159,56 +272,59 @@ async function renderEventList() {
     const rows = res.data.list || [];
 
     const rowsHtml = rows.map(e => {
-        const handledTag = e.handled == 1 ? tag('已处理', 'ok') : (e.handled == 2 ? tag('误报', 'purple') : tag('未处理', 'warn'));
+        const handledTag = e.handled == 1 ? dotag('已处理', 'green')
+            : (e.handled == 2 ? dotag('误报', 'purple') : dotag('未处理', 'orange'));
         const flagsHex = e.violation_flags !== null && e.violation_flags !== undefined
             ? '0x' + parseInt(e.violation_flags).toString(16).toUpperCase()
             : '-';
         return `<tr style="cursor:pointer" data-event-id="${e.id}">
             ${rowCheckBox(e.id)}
-            <td>${e.id}</td>
+            <td class="mono" style="font-size:12.5px">${e.id}</td>
             <td>${riskTag(e.risk_level)}</td>
             <td><b>${esc(eventLabel(e.event_type))}</b></td>
-            <td>${e.risk_score}</td>
-            <td class="mono">${flagsHex}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${e.risk_score}</b></td>
+            <td><span class="code-pill">${esc(flagsHex)}</span></td>
             <td>${esc(e.module_name || '-')}</td>
-            <td>${esc(e.client_ip || '-')}</td>
+            <td>${codePill(e.client_ip || '-')}</td>
             <td>${handledTag}</td>
-            <td>${ts2str(e.created_at)}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(ts2str(e.created_at))}">${esc(relTime(e.created_at))}</td>
         </tr>`;
     }).join('');
 
     c.innerHTML = `
     <div class="card">
-        <div class="card-head">
-            <h3><i class="bi bi-list-check"></i> 安全事件</h3>
+        <div class="card-head headless">
             <div class="toolbar">
-                <select id="evFilterType" class="rt-select">
+                <label for="evFilterType">类型</label>
+                <select id="evFilterType">
                     <option value="">全部类型</option>
                     ${EVENT_TYPES.map(t => `<option value="${t}" ${ps.event_type === t ? 'selected' : ''}>${eventLabel(t)}</option>`).join('')}
                 </select>
-                <select id="evFilterLevel" class="rt-select">
+                <label for="evFilterLevel">等级</label>
+                <select id="evFilterLevel">
                     <option value="">全部等级</option>
                     <option value="LOW" ${ps.risk_level === 'LOW' ? 'selected' : ''}>低危</option>
                     <option value="MEDIUM" ${ps.risk_level === 'MEDIUM' ? 'selected' : ''}>中危</option>
                     <option value="HIGH" ${ps.risk_level === 'HIGH' ? 'selected' : ''}>高危</option>
                     <option value="CRITICAL" ${ps.risk_level === 'CRITICAL' ? 'selected' : ''}>严重</option>
                 </select>
-                <select id="evFilterHandled" class="rt-select">
+                <label for="evFilterHandled">处理状态</label>
+                <select id="evFilterHandled">
                     <option value="">全部状态</option>
                     <option value="0" ${ps.handled === '0' ? 'selected' : ''}>未处理</option>
                     <option value="1" ${ps.handled === '1' ? 'selected' : ''}>已处理</option>
                     <option value="2" ${ps.handled === '2' ? 'selected' : ''}>误报</option>
                 </select>
-                <button class="btn sm" id="evSearch"><i class="bi bi-search"></i> 筛选</button>
-            </div>
-            <div class="acts">
+                <span class="tb-sp"></span>
                 <span id="evBulkBox" hidden class="bulk-inline" data-count="0">
                     <select id="evBulkOp">
-                        <option value="handled">批量已处理</option>
-                        <option value="false_positive">批量误报</option>
+                        <option value="handled">标记已处理</option>
+                        <option value="false_positive">标记误报</option>
                     </select>
                     <button class="btn" id="evBulkRun">执行</button>
                 </span>
+                <button class="btn" id="evSearch"><i class="bi bi-search"></i>筛选</button>
+                <button class="btn ghost" id="evReset">重置</button>
             </div>
         </div>
         <div class="table-wrap">
@@ -228,10 +344,17 @@ async function renderEventList() {
         ps.risk_level = document.getElementById('evFilterLevel').value;
         ps.handled = document.getElementById('evFilterHandled').value;
         ps.page = 1;
-        renderEventList();
+        renderTab();
+    });
+    document.getElementById('evReset')?.addEventListener('click', () => {
+        ps.event_type = '';
+        ps.risk_level = '';
+        ps.handled = '';
+        ps.page = 1;
+        renderTab();
     });
 
-    bindPager(c, p => { ps.page = p; renderEventList(); });
+    bindPager(c, p => { ps.page = p; renderTab(); });
 
     c.querySelectorAll('tr[data-event-id]').forEach(tr => {
         tr.addEventListener('click', () => showEventDetail(parseInt(tr.dataset.eventId)));
@@ -313,7 +436,7 @@ async function markEvent(id, status) {
     if (res.code === 0) {
         toast(status === 1 ? '已标记为已处理' : '已标记为误报', 'ok');
         closeModal();
-        renderEventList();
+        renderTab();
     }
 }
 
@@ -325,7 +448,7 @@ async function batchMarkEvents(ids, status) {
         if (res.code === 0) {
             toast('已' + label + ' ' + (res.data.affected || 0) + ' 条', 'ok');
             if (evSel) evSel.clear();
-            renderEventList();
+            renderTab();
         }
     });
 }
@@ -333,12 +456,14 @@ async function batchMarkEvents(ids, status) {
 // ============================================================
 // 3. 风险会话
 // ============================================================
-async function renderRiskSessions() {
-    const c = document.getElementById('content');
-    const ps = pageState('rt_risk_sessions', { page: 1, size: 20 });
+async function renderRiskSessions(body) {
+    const c = body || document.getElementById('rtBody') || document.getElementById('content');
+    const ps = pageState('rt_risk_sessions', { page: 1, size: 20, level: '', status: '' });
     c.innerHTML = loading();
 
-    const res = await api('rt_risk_sessions', { page: ps.page, size: ps.size }, true);
+    const res = await api('rt_risk_sessions', {
+        page: ps.page, size: ps.size, level: ps.level, status: ps.status,
+    }, true);
     if (res.code !== 0) {
         c.innerHTML = `<div class="card"><div class="card-body" style="padding:24px;color:#ef4444">加载失败：${esc(res.msg || '未知错误')}</div></div>`;
         return;
@@ -348,37 +473,105 @@ async function renderRiskSessions() {
     const rows = res.data.list || [];
 
     const rowsHtml = rows.map(s => {
-        const stTag = s.rt_status === 'BLOCKED' ? tag('已阻断', 'danger') : tag('风险', 'warn');
+        const stTag = s.rt_status === 'BLOCKED' ? dotag('已阻断', 'red') : dotag('风险', 'orange');
         return `<tr>
-            <td>${s.id}</td>
+            ${rowCheckBox(s.id)}
+            <td class="mono" style="font-size:12.5px">${s.id}</td>
             <td>${stTag}</td>
             <td>${riskTag(s.rt_risk_level)}</td>
-            <td><b>${s.rt_risk_score}</b></td>
-            <td>${esc(s.username || '-')}</td>
-            <td style="font-family:monospace;font-size:12px">${esc(s.token ? String(s.token).substr(0, 20) + '...' : '-')}</td>
-            <td style="font-family:monospace;font-size:12px">${esc(s.machine_id ? String(s.machine_id).substr(0, 20) + '...' : '-')}</td>
-            <td>${esc(s.ip || '-')}</td>
-            <td>${ts2str(s.last_active)}</td>
-            <td>${s.rt_status === 'BLOCKED' ? `<button class="btn sm ghost" data-unblock-session="${esc(s.token)}"><i class="bi bi-unlock"></i> 解除</button>` : ''}</td>
+            <td><b style="font-variant-numeric:tabular-nums">${s.rt_risk_score}</b></td>
+            <td>
+                <span class="u-cell">${avatar(s.username)}
+                    <b class="u-name">${esc(s.username || '-')}</b>
+                </span>
+            </td>
+            <td>${codePill(s.token ? String(s.token).substr(0, 20) + '…' : '-', s.token || '')}</td>
+            <td>${codePill(s.machine_id ? String(s.machine_id).substr(0, 20) + '…' : '-', s.machine_id || '')}</td>
+            <td>${codePill(s.ip || '-')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(ts2str(s.last_active))}">${esc(relTime(s.last_active))}</td>
+            <td class="act-links">${s.rt_status === 'BLOCKED'
+                ? `<button class="link-btn" data-unblock-session="${esc(s.token)}">解除阻断</button>`
+                : '<span style="color:var(--text-disabled)">—</span>'}</td>
         </tr>`;
     }).join('');
 
     c.innerHTML = `
     <div class="card">
-        <div class="card-head">
-            <h3><i class="bi bi-exclamation-octagon"></i> 风险会话</h3>
-            <span style="color:var(--text-faint);font-size:13px">共 ${total} 条</span>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="rsLevel">风险等级</label>
+                <select id="rsLevel">
+                    <option value="">全部等级</option>
+                    <option value="CRITICAL" ${ps.level === 'CRITICAL' ? 'selected' : ''}>严重</option>
+                    <option value="HIGH" ${ps.level === 'HIGH' ? 'selected' : ''}>高危</option>
+                    <option value="MEDIUM" ${ps.level === 'MEDIUM' ? 'selected' : ''}>中危</option>
+                    <option value="LOW" ${ps.level === 'LOW' ? 'selected' : ''}>低危</option>
+                </select>
+                <label for="rsStatus">状态</label>
+                <select id="rsStatus">
+                    <option value="">全部</option>
+                    <option value="BLOCKED" ${ps.status === 'BLOCKED' ? 'selected' : ''}>已阻断</option>
+                    <option value="RISK" ${ps.status === 'RISK' ? 'selected' : ''}>风险（未阻断）</option>
+                </select>
+                <span class="tb-sp"></span>
+                <span style="font-size:12.5px;color:var(--text-faint)">共 <b>${total}</b> 条</span>
+                <span id="rsBulkBox" hidden class="bulk-inline" data-count="0">
+                    <select id="rsBulkOp">
+                        <option value="ban_ip">封禁 IP</option>
+                        <option value="ban_device">拉黑设备</option>
+                        <option value="kick">踢下线</option>
+                        <option value="freeze_user">冻结用户</option>
+                        <option value="ban_user">封禁用户</option>
+                        <option value="unblock">解除风险</option>
+                    </select>
+                    <select id="rsBulkDur" class="dur-sel">
+                        <option value="0">永久</option>
+                        <option value="1">1 天</option>
+                        <option value="3">3 天</option>
+                        <option value="7" selected>7 天</option>
+                        <option value="30">30 天</option>
+                    </select>
+                    <button class="btn" id="rsBulkRun">执行</button>
+                </span>
+                <button class="btn" id="rsSearch">筛选</button>
+                <button class="btn ghost" id="rsReset">重置</button>
+            </div>
         </div>
         <div class="table-wrap">
             ${rowsHtml ? `<table>
-                <thead><tr><th>ID</th><th>状态</th><th>等级</th><th>分数</th><th>用户</th><th>令牌</th><th>设备</th><th>IP</th><th>最后活跃</th><th>操作</th></tr></thead>
+                <thead><tr>${checkAllBox()}<th>ID</th><th>状态</th><th>等级</th><th>分数</th><th>用户</th><th>令牌</th><th>设备</th><th>IP</th><th>最后活跃</th><th>操作</th></tr></thead>
                 <tbody>${rowsHtml}</tbody>
             </table>` : empty('<i class="bi bi-check-circle"></i>', '当前没有风险会话')}
         </div>
         ${pager(total, res.data.page, ps.size)}
     </div>`;
 
-    bindPager(c, p => { ps.page = p; renderRiskSessions(); });
+    document.getElementById('rsSearch')?.addEventListener('click', () => {
+        ps.level = document.getElementById('rsLevel').value;
+        ps.status = document.getElementById('rsStatus').value;
+        ps.page = 1;
+        renderTab();
+    });
+    document.getElementById('rsReset')?.addEventListener('click', () => {
+        ps.level = '';
+        ps.status = '';
+        ps.page = 1;
+        renderTab();
+    });
+
+    bindPager(c, p => { ps.page = p; renderTab(); });
+
+    // ---- 批量处置：勾选后在工具栏出现动作框（与设备页同款交互） ----
+    rsSel = createSelection({ root: c, allIds: rows.map(x => x.id), onChange: ids => {
+        const box = document.getElementById('rsBulkBox');
+        if (box) { box.hidden = ids.length === 0; box.dataset.count = String(ids.length); }
+    }});
+    document.getElementById('rsBulkRun')?.addEventListener('click', () => {
+        const ids = rsSel ? rsSel.ids() : [];
+        if (!ids.length) return toast('请先勾选会话', 'warn');
+        runRiskBatch('session', ids, document.getElementById('rsBulkOp').value,
+            document.getElementById('rsBulkDur').value);
+    });
 
     c.querySelectorAll('[data-unblock-session]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -386,7 +579,7 @@ async function renderRiskSessions() {
             confirmBox('解除会话阻断', '确定将该会话恢复为正常状态？', async () => {
                 // 参数名用 session_token：body 里叫 token 会被入口当成管理员令牌（导致登出）
                 const res = await api('rt_session_unblock', { session_token: token });
-                if (res.code === 0) { toast('已解除阻断', 'ok'); renderRiskSessions(); }
+                if (res.code === 0) { toast('已解除阻断', 'ok'); renderTab(); }
             });
         });
     });
@@ -395,12 +588,12 @@ async function renderRiskSessions() {
 // ============================================================
 // 4. 风险设备
 // ============================================================
-async function renderRiskDevices() {
-    const c = document.getElementById('content');
-    const ps = pageState('rt_risk_devices', { page: 1, size: 20 });
+async function renderRiskDevices(body) {
+    const c = body || document.getElementById('rtBody') || document.getElementById('content');
+    const ps = pageState('rt_risk_devices', { page: 1, size: 20, level: '' });
     c.innerHTML = loading();
 
-    const res = await api('rt_risk_devices', { page: ps.page, size: ps.size }, true);
+    const res = await api('rt_risk_devices', { page: ps.page, size: ps.size, level: ps.level }, true);
     if (res.code !== 0) {
         c.innerHTML = `<div class="card"><div class="card-body" style="padding:24px;color:#ef4444">加载失败：${esc(res.msg || '未知错误')}</div></div>`;
         return;
@@ -410,46 +603,106 @@ async function renderRiskDevices() {
     const rows = res.data.list || [];
 
     const rowsHtml = rows.map(d => `<tr>
-        <td>${d.device_id}</td>
+        ${rowCheckBox(d.device_id)}
+        <td class="mono" style="font-size:12.5px">${d.device_id}</td>
         <td>${riskTag(d.rt_risk_level)}</td>
-        <td><b>${d.rt_risk_score}</b></td>
-        <td>${d.total_events || 0}</td>
-        <td>${d.critical_events || 0}</td>
-        <td>${d.high_events || 0}</td>
-        <td>${esc(d.username || '-')}</td>
-        <td style="font-family:monospace;font-size:12px">${esc(d.machine_id ? String(d.machine_id).substr(0, 24) + '...' : '-')}</td>
+        <td><b style="font-variant-numeric:tabular-nums">${d.rt_risk_score}</b></td>
+        <td><b style="font-variant-numeric:tabular-nums">${d.total_events || 0}</b></td>
+        <td>${d.critical_events > 0 ? dotag(String(d.critical_events), 'red') : '<span style="color:var(--text-faint)">0</span>'}</td>
+        <td>${d.high_events > 0 ? dotag(String(d.high_events), 'orange') : '<span style="color:var(--text-faint)">0</span>'}</td>
+        <td>
+            <span class="u-cell">${avatar(d.username)}
+                <b class="u-name">${esc(d.username || '-')}</b>
+            </span>
+        </td>
+        <td>${codePill(d.machine_id ? String(d.machine_id).substr(0, 24) + '…' : '-', d.machine_id || '')}</td>
         <td>${esc(d.device_name || '-')}</td>
-        <td>${ts2str(d.last_event_at)}</td>
-        <td><button class="btn sm ghost" data-unblock-device="${d.device_id}"><i class="bi bi-arrow-counterclockwise"></i> 重置</button></td>
+        <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(ts2str(d.last_event_at))}">${esc(relTime(d.last_event_at))}</td>
+        <td class="act-links">
+            <button class="link-btn" data-unblock-device="${d.device_id}">重置风险</button>
+        </td>
     </tr>`).join('');
 
     c.innerHTML = `
     <div class="card">
-        <div class="card-head">
-            <h3><i class="bi bi-pc-display-exclamation"></i> 风险设备</h3>
-            <span style="color:var(--text-faint);font-size:13px">共 ${total} 条</span>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="rdLevel">风险等级</label>
+                <select id="rdLevel">
+                    <option value="">全部等级</option>
+                    <option value="CRITICAL" ${ps.level === 'CRITICAL' ? 'selected' : ''}>严重</option>
+                    <option value="HIGH" ${ps.level === 'HIGH' ? 'selected' : ''}>高危</option>
+                    <option value="MEDIUM" ${ps.level === 'MEDIUM' ? 'selected' : ''}>中危</option>
+                    <option value="LOW" ${ps.level === 'LOW' ? 'selected' : ''}>低危</option>
+                </select>
+                <span class="tb-sp"></span>
+                <span style="font-size:12.5px;color:var(--text-faint)">共 <b>${total}</b> 条</span>
+                <span id="rdBulkBox" hidden class="bulk-inline" data-count="0">
+                    <select id="rdBulkOp">
+                        <option value="ban_ip">封禁 IP</option>
+                        <option value="ban_device">拉黑设备</option>
+                        <option value="kick">踢下线</option>
+                        <option value="freeze_user">冻结用户</option>
+                        <option value="ban_user">封禁用户</option>
+                        <option value="unblock">重置风险</option>
+                    </select>
+                    <select id="rdBulkDur" class="dur-sel">
+                        <option value="0">永久</option>
+                        <option value="1">1 天</option>
+                        <option value="3">3 天</option>
+                        <option value="7" selected>7 天</option>
+                        <option value="30">30 天</option>
+                    </select>
+                    <button class="btn" id="rdBulkRun">执行</button>
+                </span>
+                <button class="btn" id="rdSearch">筛选</button>
+                <button class="btn ghost" id="rdReset">重置</button>
+            </div>
         </div>
-        <div style="padding:12px 16px;color:var(--text-faint);font-size:13px;line-height:1.8">
+        <div style="padding:10px 22px;color:var(--text-faint);font-size:12.5px;line-height:1.8;border-bottom:1px solid var(--border-soft)">
+            <i class="bi bi-info-circle"></i>
             按设备聚合统计运行时防护违规事件，同一设备反复出现违规说明长期信誉存在问题。
             <b>不建议</b>因为单次低可信事件（如进程访问风险）就封禁设备。
         </div>
         <div class="table-wrap">
             ${rowsHtml ? `<table>
-                <thead><tr><th>ID</th><th>等级</th><th>分数</th><th>总事件</th><th>严重</th><th>高危</th><th>用户</th><th>机器码</th><th>设备名</th><th>最后事件</th><th>操作</th></tr></thead>
+                <thead><tr>${checkAllBox()}<th>ID</th><th>等级</th><th>分数</th><th>总事件</th><th>严重</th><th>高危</th><th>用户</th><th>机器码</th><th>设备名</th><th>最后事件</th><th>操作</th></tr></thead>
                 <tbody>${rowsHtml}</tbody>
             </table>` : empty('<i class="bi bi-check-circle"></i>', '当前没有风险设备')}
         </div>
         ${pager(total, res.data.page, ps.size)}
     </div>`;
 
-    bindPager(c, p => { ps.page = p; renderRiskDevices(); });
+    document.getElementById('rdSearch')?.addEventListener('click', () => {
+        ps.level = document.getElementById('rdLevel').value;
+        ps.page = 1;
+        renderTab();
+    });
+    document.getElementById('rdReset')?.addEventListener('click', () => {
+        ps.level = '';
+        ps.page = 1;
+        renderTab();
+    });
+
+    bindPager(c, p => { ps.page = p; renderTab(); });
+
+    rdSel = createSelection({ root: c, allIds: rows.map(x => x.device_id), onChange: ids => {
+        const box = document.getElementById('rdBulkBox');
+        if (box) { box.hidden = ids.length === 0; box.dataset.count = String(ids.length); }
+    }});
+    document.getElementById('rdBulkRun')?.addEventListener('click', () => {
+        const ids = rdSel ? rdSel.ids() : [];
+        if (!ids.length) return toast('请先勾选设备', 'warn');
+        runRiskBatch('device', ids, document.getElementById('rdBulkOp').value,
+            document.getElementById('rdBulkDur').value);
+    });
 
     c.querySelectorAll('[data-unblock-device]').forEach(btn => {
         btn.addEventListener('click', () => {
             const deviceId = parseInt(btn.dataset.unblockDevice);
             confirmBox('重置设备风险', '确定将该设备的运行时风险分数清零？', async () => {
                 const res = await api('rt_device_unblock', { device_id: deviceId });
-                if (res.code === 0) { toast('已重置设备风险', 'ok'); renderRiskDevices(); }
+                if (res.code === 0) { toast('已重置设备风险', 'ok'); renderTab(); }
             });
         });
     });
@@ -693,12 +946,13 @@ async function showPolicyEditor(policyId) {
 // 辅助
 // ============================================================
 function riskTag(level) {
+    // 用圆点标签统一风险等级观感：严重=红、高危=橙、中危=黄、低危=灰
     const m = {
-        CRITICAL: ['严重', 'danger'],
-        HIGH: ['高危', 'warn'],
-        MEDIUM: ['中危', 'purple'],
-        LOW: ['低危', 'ok'],
+        CRITICAL: ['严重', 'red'],
+        HIGH: ['高危', 'orange'],
+        MEDIUM: ['中危', 'yellow'],
+        LOW: ['低危', 'gray'],
     };
     const v = m[(level || '').toUpperCase()] || [level || '-', 'gray'];
-    return tag(v[0], v[1]);
+    return dotag(v[0], v[1]);
 }

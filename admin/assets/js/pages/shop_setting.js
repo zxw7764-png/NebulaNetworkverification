@@ -1,12 +1,5 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register, go } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, esc, tag } from '../core/util.js';
 import { toast } from '../core/ui.js';
 import { can } from '../core/state.js';
@@ -290,8 +283,14 @@ async function render() {
     const panels = { switch: pSwitch, pay: pPay, style: pStyle };
 
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-shop"></i>发卡网配置</h1>
+            <p>${PAGE_DESC.shop_setting || ''}</p>
+        </div>
+    </div>
+
     <div class="card">
-        <div class="card-head"><h3>发卡网配置</h3></div>
         <div class="card-body">
             ${editable ? '' : noPermBar()}
             ${status}

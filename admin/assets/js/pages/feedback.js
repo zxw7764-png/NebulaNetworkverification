@@ -1,13 +1,7 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { loading, empty, esc, tag } from '../core/util.js';
+import { avatar, dotag, relTime, summaryBar } from '../core/cells.js';
 import {
     openModal, closeModal, confirmBox, toast, pager, bindPager,
     createSelection, checkAllBox, rowCheckBox,
@@ -45,46 +39,69 @@ async function render() {
     const rows = d.list.map(f => `
         <tr>
             ${rowCheckBox(f.id)}
-            <td>${f.id}</td>
-            <td><b>${esc(f.username || '-')}</b></td>
-            <td>${tag(f.type_text, 'blue')}</td>
+            <td class="mono" style="font-size:12.5px">${f.id}</td>
+            <td>
+                <span class="u-cell">${avatar(f.username)}
+                    <b class="u-name">${esc(f.username || '-')}</b>
+                </span>
+            </td>
+            <td>${dotag(f.type_text, 'blue')}</td>
             <td class="cell-content">${esc(f.title)}</td>
-            <td>${f.software_id === 0
-                ? tag('总站/通用', 'blue')
-                : `<span class="tag gray">${esc(f.software_name)}</span>`}</td>
-            <td>${tag(STATUS[f.status] ? STATUS[f.status][0] : '?', STATUS[f.status] ? STATUS[f.status][1] : 'gray')}</td>
-            <td class="mono" style="font-size:12px">${esc(f.created_at)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="view" data-id="${f.id}">查看</button>
-                <button class="btn success sm" data-act="reply" data-id="${f.id}">回复</button>
-                ${f.status !== 3 ? `<button class="btn ghost sm" data-act="close" data-id="${f.id}">关闭</button>` : ''}
-                <button class="btn danger sm" data-act="del" data-id="${f.id}">删除</button>
+            <td>${f.software_id === 0 ? dotag('总站/通用', 'blue') : dotag(f.software_name, 'gray')}</td>
+            <td>${dotag(STATUS[f.status] ? STATUS[f.status][0] : '?', STATUS[f.status] ? STATUS[f.status][1] : 'gray')}</td>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(f.created_at)}">${esc(relTime(f.created_ts || f.created_at))}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="view" data-id="${f.id}">查看</button>
+                <button class="link-btn" data-act="reply" data-id="${f.id}">回复</button>
+                ${f.status !== 3 ? `<button class="link-btn" data-act="close" data-id="${f.id}">关闭</button>` : ''}
+                <button class="link-btn danger" data-act="del" data-id="${f.id}">删除</button>
             </td>
         </tr>`).join('');
 
+    const fbSum = summaryBar([
+        { label: '反馈总数', value: cnt.all || 0, icon: 'bi-chat-square-text', color: 'blue' },
+        { label: '待处理', value: cnt.pending || 0, icon: 'bi-hourglass-split', color: 'orange' },
+        { label: '处理中', value: cnt.doing || 0, icon: 'bi-arrow-repeat', color: 'cyan' },
+        { label: '已回复', value: cnt.replied || 0, icon: 'bi-check2-circle', color: 'green' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-chat-square-text"></i>用户反馈</h1>
+            <p>${PAGE_DESC.feedback_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="fbBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="fbBulkOp">
+                    <option value="close">批量关闭</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="fbBulkRun">执行</button>
+            </span>
+        </div>
+    </div>
+
+    ${fbSum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>用户反馈</h3>
+        <div class="card-head headless">
             <div class="toolbar">
-                <span id="fbBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="fbBulkOp">
-                        <option value="close">批量关闭</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="fbBulkRun">执行</button>
-                </span>
+                <label for="fbSw">归属</label>
                 <select id="fbSw">
                     <option value="">全部归属</option>
                     ${swOpts}
                 </select>
+                <label for="fbType">类型</label>
                 <select id="fbType">
                     <option value="">全部类型</option>
                     ${Object.entries(d.types || {}).map(([k, v]) =>
                         `<option value="${k}" ${st.type === String(k) ? 'selected' : ''}>${esc(v)}</option>`).join('')}
                 </select>
+                <label for="fbKw">关键词</label>
                 <input id="fbKw" placeholder="搜索标题、内容或用户名" value="${esc(st.kw)}">
-                <button class="btn bulk-hide" id="fbSearch">搜索</button>
+                <span class="tb-sp"></span>
+                <button class="btn" id="fbSearch">搜索</button>
             </div>
         </div>
 

@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
  * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
  */
+
 /**
  * 管理后台页面入口
  * ------------------------------------------------------------------
@@ -71,6 +72,8 @@ $runtime = [
     'tokenKey' => $tokenKey,
     'csrf'     => $csrf,
     'headers'  => ['X-CSRF' => $csrf],
+    // 当前后台版本：会话页要用它判断「客户端版本是否落后」，页脚也用它
+    'version'  => NB_VERSION,
     // Cookie 会话模式（P1-09）：true 时前端不再把令牌写 localStorage，
     // 完全依赖 HttpOnly Cookie 由浏览器自动携带。
     // 前端仍会保存 session_key（P0-02 的第二因子），它在 Cookie 里没有。
@@ -79,9 +82,10 @@ $runtime = [
 
 // 侧边栏品牌区：站点名称（后台「站点设置」里改的），未设置时回落 Nebula Menu
 $siteName = trim((string) (Setting::get('site_name') ?: 'Nebula Menu'));
-// 全局 Logo：后台「系统设置 → 站点」设置，官网 / 发卡网 / 管理后台共用
-$adminLogo = Shop::logoUrl((string) Setting::get('shop_logo', ''));
-if ($adminLogo === '') { $adminLogo = '../logo.png'; }
+// 管理后台 Logo：固定使用站点根目录的 logo.png，不跟随「官网 / 发卡网 Logo」设置。
+// 原因：后台是管理员自己的工作台，换官网运营素材时不应该把后台品牌图标一起换掉。
+// 需要改后台图标时，直接替换站点根目录的 logo.png（或改这一行）。
+$adminLogo = '../logo.png';
 
 // ------------------------------------------------------------------
 // 登录页是否显示「动态验证码」：

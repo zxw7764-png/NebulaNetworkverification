@@ -1,14 +1,8 @@
-/*
- * Nebula 网络验证
- *
- * Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * 使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
 import { api } from '../core/api.js';
-import { register } from '../core/router.js';
+import { register, PAGE_DESC } from '../core/router.js';
 import { pageState } from '../core/state.js';
 import { loading, empty, esc, tag, statusTag } from '../core/util.js';
+import { userCell, dotag, codePill, relTime, miniBar, summaryBar } from '../core/cells.js';
 import { openModal, closeModal, confirmBox, toast, pager, bindPager,
          createSelection, checkAllBox, rowCheckBox } from '../core/ui.js';
 
@@ -41,22 +35,22 @@ function passIssue(p) {
 function modeTag(mode) {
     const map = { 1: ['张数额度', 'blue'], 2: ['余额计费', 'purple'], 3: ['不限量', 'gray'] };
     const m = map[mode] || ['未知', 'gray'];
-    return tag(m[0], m[1]);
+    return dotag(m[0], m[1]);
 }
 
 function quotaCell(a) {
     if (a.charge_mode === 1) {
         const total = a.quota_left_total === -1 ? '不限' : (a.quota_left_total + ' 张');
         const detail = (a.types || []).filter(t => t.enabled).map(t => `${t.name} ${t.quota_text}`).join(' · ');
-        return `<b>${total}</b><div style="font-size:12px;color:var(--text-faint)">${esc(detail || '未配置')}</div>`;
+        return `<b>${total}</b><span class="quota-detail">${esc(detail || '未配置')}</span>`;
     }
     if (a.charge_mode === 2) {
         const detail = (a.types || []).filter(t => t.enabled)
             .map(t => `${t.name} ¥${t.price_text || '0.00'}`
                 + (t.price > 0 ? `（可生成 ${t.can_make} 张）` : '')).join(' · ');
-        return `¥ <b>${esc(a.balance_text)}</b><div style="font-size:12px;color:var(--text-faint)">${esc(detail || '未配置单价')}</div>`;
+        return `<span class="price-text">¥ ${esc(a.balance_text)}</span><span class="quota-detail">${esc(detail || '未配置单价')}</span>`;
     }
-    return '<span style="color:var(--text-faint)">不限量</span>';
+    return dotag('不限量', 'gray');
 }
 
 async function render() {
@@ -74,63 +68,90 @@ async function render() {
     const rows = d.list.map(a => `
         <tr>
             ${rowCheckBox(a.id)}
-            <td>${a.id}</td>
-            <td class="mono"><b>${esc(a.username)}</b></td>
-            <td>${esc(a.nickname)}
-                ${a.nickname !== a.username ? `<div style="font-size:12px;color:var(--text-faint)">${esc(a.username)}</div>` : ''}
-                ${a.reg_code ? `<div style="font-size:12px;color:var(--text-faint)" title="注册使用的激活码">码 ${esc(a.reg_code)}</div>` : ''}
-            </td>
+            <td class="mono" style="font-size:12.5px">${a.id}</td>
+            <td>${userCell(a.nickname, a.nickname !== a.username ? a.username : '')}</td>
+            <td>${a.reg_code
+                ? `<span class="code-pill" title="注册使用的激活码">${esc(a.reg_code)}</span>`
+                : '<span style="color:var(--text-faint)">-</span>'}</td>
             <td>${esc(a.contact || '-')}</td>
-            <td>${esc(a.software_name || '-')}</td>
+            <td>${a.software_name ? tag(a.software_name, 'blue') : '<span style="color:var(--text-faint)">通用</span>'}</td>
             <td>${modeTag(a.charge_mode)}</td>
             <td>${quotaCell(a)}</td>
-            <td style="white-space:nowrap">
-                <span title="未使用">${a.stats.unused}</span> /
-                <span title="已使用">${a.stats.used}</span> /
-                <span title="已作废">${a.stats.void}</span>
+            <td>
+                <span class="stock-cell" title="未使用 / 已使用 / 已作废">
+                    <b class="ok">${a.stats.unused}</b>
+                    <span class="dev-sep">/</span><span class="dev-max">${a.stats.used}</span>
+                    <span class="dev-sep">/</span><span class="dim">${a.stats.void}</span>
+                </span>
             </td>
             <td>${statusTag(a.status, { 1: ['正常', 'green'], 0: ['已禁用', 'gray'] })}</td>
-            <td class="mono" style="font-size:12px">${esc(a.created_at_text)}</td>
-            <td style="white-space:nowrap">
-                <button class="btn ghost sm" data-act="detail" data-id="${a.id}">详情</button>
-                <button class="btn ghost sm" data-act="edit" data-id="${a.id}">编辑</button>
-                <button class="btn ghost sm" data-act="grant" data-id="${a.id}">充值</button>
-                <button class="btn ghost sm" data-act="pass" data-id="${a.id}">改密</button>
-                <button class="btn ghost sm" data-act="toggle" data-id="${a.id}">${a.status === 1 ? '禁用' : '启用'}</button>
-                <button class="btn danger sm" data-act="del" data-id="${a.id}">删除</button>
+            <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(a.created_at_text)}">${esc(relTime(a.created_at_ts || a.created_at_text))}</td>
+            <td class="act-links">
+                <button class="link-btn" data-act="detail" data-id="${a.id}">详情</button>
+                <button class="link-btn" data-act="edit" data-id="${a.id}">编辑</button>
+                <button class="link-btn" data-act="grant" data-id="${a.id}">充值</button>
+                <button class="link-btn" data-act="pass" data-id="${a.id}">改密</button>
+                <button class="link-btn" data-act="toggle" data-id="${a.id}">${a.status === 1 ? '禁用' : '启用'}</button>
+                <button class="link-btn danger" data-act="del" data-id="${a.id}">删除</button>
             </td>
         </tr>`).join('');
 
     const modeOpts = Object.keys(modes).map(k =>
         `<option value="${k}" ${String(st.mode) === k ? 'selected' : ''}>${esc(modes[k])}</option>`).join('');
 
+    // 概览：代理总数 / 正常 / 已禁用 / 张数额度代理 / 余额计费代理
+    const active = d.list.filter(a => a.status === 1).length;
+    const disabled = d.list.filter(a => a.status === 0).length;
+    const byQuota = d.list.filter(a => a.charge_mode === 1).length;
+    const byBalance = d.list.filter(a => a.charge_mode === 2).length;
+    const sum = summaryBar([
+        { label: '代理商总数', value: d.total, icon: 'bi-diagram-3', color: 'blue' },
+        { label: '本页正常', value: active, icon: 'bi-person-check', color: 'green' },
+        { label: '本页已禁用', value: disabled, icon: 'bi-person-slash', color: 'red' },
+        { label: '张数额度', value: byQuota, icon: 'bi-stack', color: 'orange' },
+        { label: '余额计费', value: byBalance, icon: 'bi-cash-coin', color: 'purple' },
+    ]);
+
     c.innerHTML = `
+    <div class="page-head" data-manual="1">
+        <div>
+            <h1><i class="bi bi-diagram-3"></i>代理商</h1>
+            <p>${PAGE_DESC.agent_list || ''}</p>
+        </div>
+        <div class="ph-acts">
+            <span id="aBulkBox" hidden class="bulk-inline" data-count="0">
+                <select id="aBulkOp">
+                    <option value="enable">批量启用</option>
+                    <option value="disable">批量禁用</option>
+                    <option value="delete">批量删除</option>
+                </select>
+                <button class="btn" id="aBulkRun">执行</button>
+            </span>
+            <button class="btn bulk-hide" id="aNew"><i class="bi bi-plus-lg"></i>新增代理</button>
+        </div>
+    </div>
+
+    ${sum}
+
     <div class="card">
-        <div class="card-head">
-            <h3>代理商列表</h3>
-            <div class="acts">
-                <span id="aBulkBox" hidden class="bulk-inline" data-count="0">
-                    <select id="aBulkOp">
-                        <option value="enable">批量启用</option>
-                        <option value="disable">批量禁用</option>
-                        <option value="delete">批量删除</option>
-                    </select>
-                    <button class="btn" id="aBulkRun">执行</button>
-                </span>
-                <div class="toolbar">
-                    <input id="aKw" placeholder="搜索账号 / 名称 / 联系方式" value="${esc(st.keyword)}">
-                    <select id="aStatus">
-                        <option value="">全部状态</option>
-                        <option value="1" ${st.status === '1' ? 'selected' : ''}>正常</option>
-                        <option value="0" ${st.status === '0' ? 'selected' : ''}>已禁用</option>
-                    </select>
-                    <select id="aMode">
-                        <option value="0">全部模式</option>
-                        ${modeOpts}
-                    </select>
-                    <button class="btn" id="aSearch">搜索</button>
-                </div>
-                <button class="btn bulk-hide success" id="aNew">+ 新增代理</button>
+        <div class="card-head headless">
+            <div class="toolbar">
+                <label for="aKw">关键词</label>
+                <input id="aKw" placeholder="搜索账号 / 名称 / 联系方式" value="${esc(st.keyword)}">
+                <label for="aStatus">状态</label>
+                <select id="aStatus">
+                    <option value="">全部状态</option>
+                    <option value="1" ${st.status === '1' ? 'selected' : ''}>正常</option>
+                    <option value="0" ${st.status === '0' ? 'selected' : ''}>已禁用</option>
+                </select>
+                <label for="aMode">控量模式</label>
+                <select id="aMode">
+                    <option value="0">全部模式</option>
+                    ${modeOpts}
+                </select>
+                <span class="tb-sp"></span>
+                <button class="btn" id="aSearch">搜索</button>
+                <button class="btn ghost" id="aReset">重置</button>
             </div>
         </div>
 
@@ -138,7 +159,7 @@ async function render() {
             <table>
                 <thead><tr>
                     ${checkAllBox()}
-                    <th>ID</th><th>代理账号</th><th>名称</th><th>联系方式</th><th>软件</th><th>控量模式</th>
+                    <th>ID</th><th>代理账号</th><th>激活码</th><th>联系方式</th><th>软件</th><th>控量模式</th>
                     <th>剩余额度 / 单价</th><th>未用/已用/作废</th><th>状态</th><th>创建时间</th><th>操作</th>
                 </tr></thead>
                 <tbody>${rows || `<tr><td colspan="12">${empty('<i class="bi bi-diagram-3"></i>', '暂无代理商')}</td></tr>`}</tbody>
@@ -167,6 +188,10 @@ async function render() {
 
     document.getElementById('aKw').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
     document.getElementById('aSearch').addEventListener('click', doSearch);
+    document.getElementById('aReset').addEventListener('click', () => {
+        st.keyword = ''; st.status = ''; st.mode = 0; st.page = 1;
+        render();
+    });
     document.getElementById('aMode').addEventListener('change', doSearch);
     document.getElementById('aStatus').addEventListener('change', doSearch);
     document.getElementById('aNew').addEventListener('click', () => agentEdit(null, modes, d.card_types));

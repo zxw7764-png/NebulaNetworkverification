@@ -155,6 +155,7 @@ $list = array_map(function ($c) use ($groupNames, $agentNames) {
         'used_by'    => (int) $c['used_by'],
         'used_text'  => (int) $c['used_by'] > 0 ? 'UID:' . (int) $c['used_by'] : '',
         'used_at'    => Util::date((int) $c['used_at']),
+        'used_at_ts' => (int) $c['used_at'],
         'used_ip'    => $c['used_ip'],
         'expire_at'  => (int) $c['expire_at'],
         'expire_text'=> (int) $c['expire_at'] > 0 ? Util::date((int) $c['expire_at']) : '永久',
@@ -163,10 +164,30 @@ $list = array_map(function ($c) use ($groupNames, $agentNames) {
     ];
 }, $rows);
 
+// 概览统计（卡密页顶部一排数字）：与列表同一套租户过滤
+$overview = [];
+try {
+    $ow = ['1=1'];
+    $op = [];
+    Tenant::applyNamed($ow, $op);
+    $oWhere = ' WHERE ' . implode(' AND ', $ow);
+
+    $overview = [
+        'total'  => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('cards') . $oWhere, $op),
+        'unused' => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('cards') . $oWhere . ' AND status = 0', $op),
+        'used'   => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('cards') . $oWhere . ' AND status = 1', $op),
+        'voided' => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('cards') . $oWhere . ' AND status = 2', $op),
+        'sold'   => (int) Database::value('SELECT COUNT(*) FROM ' . Database::t('cards') . $oWhere . ' AND status = 3', $op),
+    ];
+} catch (Throwable $e) {
+    $overview = [];
+}
+
 Response::ok([
     'total' => $total,
     'page'  => $page,
     'size'  => $size,
     'pages' => (int) ceil($total / $size),
+    'overview' => $overview,
     'list'  => $list,
 ]);
