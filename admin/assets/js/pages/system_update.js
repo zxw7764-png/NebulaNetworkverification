@@ -370,6 +370,7 @@ async function doUpdate(latest, btn, keep, deleteRemoved) {
                         备份目录：${esc(d.backup_path || '-')}
                     </p>
                     ${Array.isArray(d.errors) && d.errors.length ? `<div style="text-align:left;max-width:560px;margin:0 auto 20px;padding:12px 16px;border-radius:8px;background:var(--tg-red-bg);color:var(--tg-red-fg);font-size:12px;line-height:1.7">${d.errors.slice(0, 20).map(e => esc(e)).join('<br>')}</div>` : ''}
+                    ${(d.migrate_note || '') ? `<div style="text-align:left;max-width:560px;margin:0 auto 20px;padding:12px 16px;border-radius:8px;background:var(--tg-yellow-bg,#FEF3C7);color:var(--tg-yellow-fg,#92400E);font-size:12px;line-height:1.7"><b>数据库迁移提示：</b><br>${esc(d.migrate_note)}</div>` : ''}
                     <button class="btn success" id="suReload">刷新后台</button>
                 </div>
             </div>`;
