@@ -1,12 +1,5 @@
 <?php
 /**
- * Nebula 网络验证
- *
- * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
-/**
  * Runtime Security 授权中间件
  * ----------------------------------------------------------------------------
  * 设计文档 §68 §69 §70 §71 §129
@@ -58,12 +51,12 @@ class RuntimeGuard
             Response::error(1002, '账号不存在', ['need_relogin' => true]);
         }
         if ((int) $user['status'] !== 1) {
-            // 限时封禁到期自动解封
-            if ((int) $user['status'] === 0 && Auth::autoUnbanIfExpired($user)) {
-                // 自动解封成功，继续
+            // 限时封禁 / 限时冻结到期自动解除
+            if (((int) $user['status'] === 0 || (int) $user['status'] === 2) && Auth::autoUnbanIfExpired($user)) {
+                // 自动解除成功，继续
             } else {
                 Session::kickUser($userId);
-                $msg = (int) $user['status'] === 0 ? Auth::bannedText($user) : '账号已被冻结';
+                $msg = (int) $user['status'] === 0 ? Auth::bannedText($user) : Auth::frozenText($user);
                 Response::send(2002, $msg, ['kick' => true, 'need_relogin' => true]);
             }
         }

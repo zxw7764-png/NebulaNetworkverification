@@ -99,19 +99,19 @@ if (array_key_exists('nickname', $input)) $updates['nickname'] = Util::str($inpu
 if (array_key_exists('status', $input)) {
     $newStatus = Util::int($input, 'status', 1);
     $updates['status'] = $newStatus;
-    if ($newStatus === 0) {
+    if ($newStatus === 0 || $newStatus === 2) {
         if (!array_key_exists('duration', $input) && !array_key_exists('unit', $input) && (int) $user['ban_expire'] > 0) {
-            // 未携带时长参数且原本是限时封禁 → 保留原到期时间（编辑其他字段不受影响）
+            // 未携带时长参数且原本是限时封禁/冻结 → 保留原到期时间（编辑其他字段不受影响）
             $updates['ban_expire'] = (int) $user['ban_expire'];
             $banDesc = '';
         } else {
-            // 限时封禁：duration + unit（年/月/周/天/小时/分钟/秒），duration<=0 = 永久
+            // 封禁 / 冻结均可限时：duration + unit（年/月/周/天/小时/分钟/秒），duration<=0 = 永久
             $duration = Util::int($input, 'duration', -1);
             if ($duration < 0) { $duration = Util::int($input, 'days', 0); }   // 兼容旧参数
             [$updates['ban_expire'], $banDesc] = Util::durationExpire($duration, Util::str($input, 'unit', 'day'), $now);
         }
     } else {
-        $updates['ban_expire'] = 0;   // 解封/冻结时清空封禁到期
+        $updates['ban_expire'] = 0;   // 解封时清空到期时间
         $banDesc = '';
     }
 }

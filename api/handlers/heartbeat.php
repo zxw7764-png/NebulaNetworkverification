@@ -39,15 +39,15 @@ if (!$user) {
     Response::error(1002, '账号不存在', ['need_relogin' => true]);
 }
 
-// 账号状态实时检查（限时封禁到期自动解封）
+// 账号状态实时检查（限时封禁 / 限时冻结到期自动解除）
 if ((int) $user['status'] !== 1) {
-    if ((int) $user['status'] === 0 && Auth::autoUnbanIfExpired($user)) {
+    if (((int) $user['status'] === 0 || (int) $user['status'] === 2) && Auth::autoUnbanIfExpired($user)) {
         $user['status']    = 1;
         $user['ban_expire'] = 0;
     } else {
         Session::kickUser($userId);
         Logger::log('heartbeat', 0, '账号状态异常: ' . $user['status'], ['user_id' => $userId]);
-        $msg = (int) $user['status'] === 0 ? Auth::bannedText($user) : '账号已被冻结';
+        $msg = (int) $user['status'] === 0 ? Auth::bannedText($user) : Auth::frozenText($user);
         Response::send(2002, $msg, ['kick' => true, 'need_relogin' => true]);
     }
 }

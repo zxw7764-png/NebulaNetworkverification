@@ -221,7 +221,7 @@ const RISK_OP_META = {
     ban_ip:      ['封禁 IP',   true],
     ban_device:  ['拉黑设备', true],
     kick:        ['踢下线',   false],
-    freeze_user: ['冻结用户', false],
+    freeze_user: ['冻结用户', true],   // 冻结同样可限时（到期自动解冻）
     ban_user:    ['封禁用户', true],
     unblock:     ['解除风险', false],
 };

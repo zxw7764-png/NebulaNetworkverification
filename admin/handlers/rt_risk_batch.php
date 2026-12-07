@@ -180,20 +180,23 @@ switch ($op) {
         if (!$userIds) {
             Response::error(1001, '选中的记录没有关联用户');
         }
+        // 冻结同样支持限时：duration<=0 = 永久冻结（ban_expire=0）
         $n = Database::exec(
-            'UPDATE ' . Database::t('users') . " SET status = 2, ban_expire = 0, updated_at = ? WHERE id IN ($userIn)",
-            [$now]
+            'UPDATE ' . Database::t('users') . " SET status = 2, ban_expire = ?, updated_at = ? WHERE id IN ($userIn)",
+            [$expireAt, $now]
         );
         Database::exec('UPDATE ' . Database::t('sessions') . " SET status = 3 WHERE user_id IN ($userIn)");
         foreach ($userIds as $uid) {
             Event::emit('user.ban', [
                 'user_id' => $uid, 'status' => 2, 'status_text' => '冻结',
+                'ban_expire' => $expireAt,
                 'admin_id' => (int) ($admin['id'] ?? 0), 'batch' => true, 'time' => $now,
             ]);
         }
-        Audit::log($admin, 'rt_risk_batch', '风险处置(冻结用户)', "冻结 {$n} 个用户，原因：{$reason}",
-            [], [], ['user_ids' => array_slice($userIds, 0, 200)]);
-        Response::ok(['count' => $n], "已冻结 {$n} 个用户");
+        Audit::log($admin, 'rt_risk_batch', '风险处置(冻结用户)',
+            "冻结 {$n} 个用户{$durDesc}，原因：{$reason}",
+            [], [], ['user_ids' => array_slice($userIds, 0, 200), 'expire_at' => $expireAt]);
+        Response::ok(['count' => $n], "已冻结 {$n} 个用户" . $durDesc);
         break;
 
     // ---------------- 封禁用户 ----------------

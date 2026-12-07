@@ -138,12 +138,22 @@ class Auth
             }
         }
 
-        // 状态检查
+        // 状态检查（限时封禁 / 限时冻结到期均自动解除）
         if ((int) $user['status'] === 0) {
-            return ['ok' => false, 'code' => 2002, 'msg' => '账号已被封禁', 'user' => $user];
+            if (self::autoUnbanIfExpired($user)) {
+                $user['status']     = 1;
+                $user['ban_expire'] = 0;
+            } else {
+                return ['ok' => false, 'code' => 2002, 'msg' => self::bannedText($user), 'user' => $user];
+            }
         }
         if ((int) $user['status'] === 2) {
-            return ['ok' => false, 'code' => 2002, 'msg' => '账号已被冻结', 'user' => $user];
+            if (self::autoUnbanIfExpired($user)) {
+                $user['status']     = 1;
+                $user['ban_expire'] = 0;
+            } else {
+                return ['ok' => false, 'code' => 2002, 'msg' => self::frozenText($user), 'user' => $user];
+            }
         }
 
         // 登录成功，重置失败计数
@@ -375,15 +385,23 @@ class Auth
             return self::fail(2002, self::bannedText($user));
         }
         if ((int) $user['status'] === 2) {
-            return self::fail(2002, '账号已被冻结');
+            if (self::autoUnbanIfExpired($user)) {
+                return null;   // 限时冻结已到期，自动解冻后放行
+            }
+            return self::fail(2002, self::frozenText($user));
         }
         return null;
     }
 
-    /** 限时封禁到期自动解封：status=0 且 ban_expire 已过 → 恢复正常并返回 true */
+    /**
+     * 限时封禁 / 限时冻结到期自动解除
+     * status=0（封禁）或 status=2（冻结）且 ban_expire 已过 → 恢复正常并返回 true。
+     * ban_expire=0 表示永久，不会自动解除。
+     */
     public static function autoUnbanIfExpired(array $user): bool
     {
-        if ((int) $user['status'] !== 0) {
+        $status = (int) $user['status'];
+        if ($status !== 0 && $status !== 2) {
             return false;
         }
         $expire = (int) ($user['ban_expire'] ?? 0);
@@ -394,7 +412,7 @@ class Auth
             'status'     => 1,
             'ban_expire' => 0,
             'updated_at' => time(),
-        ], 'id = :id AND status = 0', ['id' => (int) $user['id']]);
+        ], 'id = :id AND status = :st', ['id' => (int) $user['id'], 'st' => $status]);
         return true;
     }
 
@@ -405,6 +423,15 @@ class Auth
         return $expire > 0
             ? '账号已被封禁，至 ' . date('Y-m-d H:i:s', $expire)
             : '账号已被封禁';
+    }
+
+    /** 冻结提示文案（限时冻结附带到期时间） */
+    public static function frozenText(array $user): string
+    {
+        $expire = (int) ($user['ban_expire'] ?? 0);
+        return $expire > 0
+            ? '账号已被冻结，至 ' . date('Y-m-d H:i:s', $expire)
+            : '账号已被冻结';
     }
 
     /** 登录成功后的统一收尾：清失败计数、记录登录时间/IP，返回最新行 */

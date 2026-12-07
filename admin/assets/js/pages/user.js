@@ -72,9 +72,10 @@ async function render() {
     const isSuper = S.admin && parseInt(S.admin.role, 10) === 1;
     const rows = d.list.map(u => {
         const [stText, stColor] = STATUS_META[u.status] || ['未知', 'gray'];
-        const statusHtml = u.status === 0 && u.ban_text
-            ? `${dotag('封禁', 'red', u.ban_text)}<small class="row-sub">${esc(u.ban_text)}</small>`
-            : dotag(stText, stColor);
+        // 封禁 / 冻结都可能限时：有到期时间就把时间挂在标签下，永久则只在 title 里说明
+        const statusHtml = (u.status === 0 || u.status === 2) && u.ban_text
+            ? `${dotag(stText, stColor, u.ban_text)}<small class="row-sub">${esc(u.ban_text)}</small>`
+            : dotag(stText, stColor, (u.status === 0 || u.status === 2) ? '永久' : '');
 
         return `
         <tr>
@@ -649,14 +650,14 @@ async function userEdit(id) {
         <div class="field"><label>设备上限</label><input id="eDev" type="number" value="${u.max_devices}" min="1" max="99"></div>
         <div class="field"><label>剩余点数</label><input id="ePts" type="number" value="${u.points}"></div>
     </div>
-    <div class="row2" id="eBanBox" ${u.status === 0 ? '' : 'hidden'}>
-        <div class="field"><label>封禁时长</label><input id="eBanDur" type="number" min="0" value="0" placeholder="0=永久"></div>
+    <div class="row2" id="eBanBox" ${(u.status === 0 || u.status === 2) ? '' : 'hidden'}>
+        <div class="field"><label>封禁/冻结时长</label><input id="eBanDur" type="number" min="0" value="0" placeholder="0=永久"></div>
         <div class="field"><label>单位</label><select id="eBanUnit">
             <option value="day" selected>天</option><option value="week">星期</option><option value="month">月</option>
             <option value="year">年</option><option value="hour">小时</option><option value="minute">分钟</option><option value="second">秒</option>
         </select></div>
     </div>
-    <div class="hint" id="eBanHint" ${u.status === 0 ? '' : 'hidden'}>0=永久封禁；限时封禁到期自动解封，改时长直接填写即可</div>
+    <div class="hint" id="eBanHint" ${(u.status === 0 || u.status === 2) ? '' : 'hidden'}>0=永久；限时封禁/冻结到期后自动解除，改时长直接填写即可</div>
     <div class="field">
         <label>会员到期时间</label>
         <input id="eVip" value="${esc(u.vip_text === '永久' ? '-1' : u.vip_text)}" placeholder="YYYY-MM-DD HH:MM:SS 或 -1 表示永久">
@@ -683,7 +684,7 @@ async function userEdit(id) {
             const statusVal = parseInt(document.getElementById('eStatus').value, 10);
             payload.status = statusVal;
 
-            if (statusVal === 0 && (u.status !== 0 || banDirty)) {
+            if ((statusVal === 0 || statusVal === 2) && ((u.status !== 0 && u.status !== 2) || banDirty)) {
                 payload.duration = parseInt(document.getElementById('eBanDur').value, 10) || 0;
                 payload.unit = document.getElementById('eBanUnit').value;
             }
@@ -711,7 +712,12 @@ async function userEdit(id) {
     const stSel = document.getElementById('eStatus');
     const banBox = document.getElementById('eBanBox');
     if (stSel && banBox) {
-        stSel.addEventListener('change', () => { banBox.hidden = stSel.value !== '0'; });
+        stSel.addEventListener('change', () => {
+            const show = stSel.value === '0' || stSel.value === '2';
+            banBox.hidden = !show;
+            const hint = document.getElementById('eBanHint');
+            if (hint) hint.hidden = !show;
+        });
         const dur = document.getElementById('eBanDur');
         const unit = document.getElementById('eBanUnit');
         if (dur) dur.addEventListener('input', () => { banDirty = true; });

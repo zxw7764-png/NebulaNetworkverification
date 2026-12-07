@@ -47,13 +47,13 @@ switch ($op) {
         if (!in_array($value, [0, 1, 2], true)) {
             Response::error(1001, '状态值不合法');
         }
-        if ($value === 0) {
-            // 限时封禁：duration + unit（年/月/周/天/小时/分钟/秒），duration<=0 = 永久
+        if ($value === 0 || $value === 2) {
+            // 封禁 / 冻结均可限时：duration + unit（年/月/周/天/小时/分钟/秒），duration<=0 = 永久
             $duration = Util::int($input, 'duration', -1);
             if ($duration < 0) { $duration = Util::int($input, 'days', 0); }   // 兼容旧参数
             [$banExpire, $banDesc] = Util::durationExpire($duration, Util::str($input, 'unit', 'day'), $now);
         } else {
-            $banExpire = 0;   // 解封/冻结时清空封禁到期
+            $banExpire = 0;   // 解封时清空到期时间
             $banDesc   = '';
         }
         Database::exec(

@@ -108,8 +108,8 @@ for ($offset = 0; $offset < $exportN; $offset += 2000) {
         $vip = (int) $r['vip_expire'];
         $vipText = $vip === -1 ? '永久' : ($vip > 0 ? date('Y-m-d H:i:s', $vip) : '未激活');
         $ban = (int) ($r['ban_expire'] ?? 0);
-        // 仅封禁状态有意义：ban_expire=0 表示永久封禁（Auth::autoUnban 只解 expire>0）
-        $banText = ((int) $r['status'] === 0) ? ($ban > 0 ? date('Y-m-d H:i:s', $ban) : '永久') : '';
+        // 封禁 / 冻结都可能是限时的：ban_expire=0 表示永久（Auth::autoUnbanIfExpired 只解 expire>0）
+        $banText = in_array((int) $r['status'], [0, 2], true) ? ($ban > 0 ? date('Y-m-d H:i:s', $ban) : '永久') : '';
         $line = [
             Util::csvSafe($r['username']),
             Util::csvSafe($r['nickname'] ?? ''),

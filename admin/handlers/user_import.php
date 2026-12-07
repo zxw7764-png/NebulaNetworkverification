@@ -336,9 +336,9 @@ foreach ($lines as $idx => $line) {
         if ($maxDev !== null)       $data['max_devices'] = $maxDev;
         if ($status !== null) {
             $data['status'] = $status;
-            // 与 user_save 保持一致：解封/冻结清空封禁到期；封禁时按 CSV 的到期时间（缺省=永久）
-            $data['ban_expire'] = $status === 0 ? ($banExpire ?? 0) : 0;
-        } elseif ($banExpire !== null && (int) ($exists['status'] ?? 1) === 0) {
+            // 与 user_save 保持一致：解封清空到期时间；封禁/冻结时按 CSV 的到期时间（缺省=永久）
+            $data['ban_expire'] = ($status === 0 || $status === 2) ? ($banExpire ?? 0) : 0;
+        } elseif ($banExpire !== null && in_array((int) ($exists['status'] ?? 1), [0, 2], true)) {
             $data['ban_expire'] = $banExpire;
         }
         if ($vipExpire !== null)    $data['vip_expire'] = $vipExpire;
@@ -409,7 +409,7 @@ foreach ($lines as $idx => $line) {
             'group_id'     => $groupId ?? $defaultGroup,
             'software_id'  => $newSw,
             'status'       => $status ?? 1,
-            'ban_expire'   => ($status === 0) ? ($banExpire ?? 0) : 0,
+            'ban_expire'   => (in_array($status, [0, 2], true)) ? ($banExpire ?? 0) : 0,
             'points'       => $points ?? 0,
             'max_devices'  => $maxDev ?? 1,
             'vip_expire'   => $vipExpire ?? ($defaultDays > 0 ? $now + $defaultDays * 86400 : 0),

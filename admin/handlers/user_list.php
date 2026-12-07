@@ -1,12 +1,5 @@
 <?php
 /**
- * Nebula 网络验证
- *
- * @copyright Copyright (c) 2026 Nebula 网络验证项目作者. All rights reserved.
- * @license   使用许可协议（可部署自用，禁止二次开发与再分发），详见根目录 LICENSE
- */
-
-/**
  * admin action: user_list
  * 用户列表（分页、搜索、筛选）
  */
@@ -77,7 +70,10 @@ $list = array_map(function ($u) use ($now, $swName) {
         'status'         => (int) $u['status'],
         'status_text'    => [0 => '封禁', 1 => '正常', 2 => '冻结'][(int) $u['status']] ?? '未知',
         'ban_expire'     => $banExp,
-        'ban_text'       => ((int) $u['status'] === 0 && $banExp > 0) ? '至 ' . Util::date($banExp) : '',
+        // 封禁 / 冻结都可能是限时的，统一给出「至 YYYY-MM-DD HH:MM:SS」
+        'ban_text'       => (in_array((int) $u['status'], [0, 2], true) && $banExp > 0)
+            ? '至 ' . Util::date($banExp) : '',
+        'ban_forever'    => in_array((int) $u['status'], [0, 2], true) && $banExp <= 0,
         'group_id'       => (int) $u['group_id'],
         'software_id'    => $uSwId,
         'software_name'  => $uSwId > 0 ? ($swName[$uSwId] ?? ('软件#' . $uSwId)) : '',
