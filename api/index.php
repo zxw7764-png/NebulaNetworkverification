@@ -82,6 +82,24 @@ $whitelist  = (array) Config::get('security.plain_whitelist', []);
 $allowPlain = !$enforce || in_array($action, $whitelist, true) || $action === 'handshake';
 
 // ------------------------------------------------------------------
+// IP 黑名单：必须放在所有业务校验之前。
+// 这里曾经排在 app_key 校验（Software::resolve）之后，导致「不传 app_key」
+// 就能让请求在 1004 处提前返回，黑名单永远执行不到 —— 被封禁的 IP 照样能打通接口。
+// 只依赖 Util::ip()（不依赖软件归属 / 加密信封），所以可以安全地前置。
+// 回环 / 内网地址由 IpBan::hit() 内部直接放行（防止管理员把自己锁在门外）。
+// ------------------------------------------------------------------
+$nbClientIp = Util::ip();
+$nbIpBan = IpBan::hit($nbClientIp);
+if ($nbIpBan) {
+    $expire = (int) ($nbIpBan['expire_at'] ?? 0);
+    $msg = $expire === 0
+        ? '该 IP 已被封禁（永久），如有疑问请联系管理员'
+        : '该 IP 已被封禁至 ' . date('Y-m-d H:i', $expire);
+    Logger::log($action ?: 'unknown', 0, 'IP 黑名单拦截', ['ip' => $nbClientIp]);
+    Response::error(4005, $msg);
+}
+
+// ------------------------------------------------------------------
 // 多软件识别：外层明文字段 app_key 指认软件（3.1 会话/握手均按 app_key 归属）。
 // 未携带或无效时回落默认软件（兼容旧接入方）。
 // ------------------------------------------------------------------
@@ -141,22 +159,6 @@ if ($action !== '' && !in_array($action, $publicActions, true)) {
             'force'       => true,
         ]);
     }
-}
-
-// ------------------------------------------------------------------
-// IP 黑名单：放在限流之前 —— 已被封禁的来源连限流窗口都不该消耗，
-// 也避免攻击者用大量请求把 rate_limit 表打满。
-// 回环 / 内网地址由 IpBan::hit() 内部直接放行（防止管理员把自己锁在门外）。
-// ------------------------------------------------------------------
-$nbClientIp = Util::ip();
-$nbIpBan = IpBan::hit($nbClientIp);
-if ($nbIpBan) {
-    $expire = (int) ($nbIpBan['expire_at'] ?? 0);
-    $msg = $expire === 0
-        ? '该 IP 已被封禁（永久），如有疑问请联系管理员'
-        : '该 IP 已被封禁至 ' . date('Y-m-d H:i', $expire);
-    Logger::log($action ?: 'unknown', 0, 'IP 黑名单拦截', ['ip' => $nbClientIp]);
-    Response::error(4005, $msg);
 }
 
 // ------------------------------------------------------------------
