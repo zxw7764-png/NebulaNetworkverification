@@ -1,7 +1,7 @@
 # Nebula 加密客户端生成器（NebulaSealClient）说明文档
 
 > 📚 本文属 Nebula 文档中心，主索引见 [README.md](../README.md)，完整指南见 [GUIDE.md](GUIDE.md)，**许可条款见 [LICENSE](../LICENSE)**；
-> 相关文档：[架构设计](ARCHITECTURE.md) · [客户端 API](API.md) · [界面模板](TEMPLATE.md) · 报文示例（随发行包提供 `docs/API_RAW_EXAMPLES.md`）
+> 相关文档：[架构设计](ARCHITECTURE.md) · [客户端 API](API.md) · [报文示例](API_RAW_EXAMPLES.md) · [界面模板](TEMPLATE.md)
 
 ## 1. 这是什么
 
@@ -139,7 +139,7 @@ openssl s_client -connect 你的域名:443 -servername 你的域名 </dev/null 2
 
 官网门户的「SDK 接入 / 加固指南 / 接口协议」等文档页（`docs.html`）对应本工具的在线版说明：
 
-- **SDK 接入**：C++ / C# / Python / DLL 四形态 SDK 的接入与配置；
+- **SDK 接入**：C++ / C# / Python / Rust / DLL 五种形态 SDK 的接入与配置；
 - **客户端加固指南**：壳标记、代码混淆、反调试、反虚拟机，默认关闭；
 - **HTTP 接口协议**：Nebula 3.1.3 协议、握手、各接口字段、离线宽限；
 - **加密客户端生成器**：本文档（`docs/SEALER.md`）描述的就是「已有 exe + 验证服务端」场景下的一键打包工具。

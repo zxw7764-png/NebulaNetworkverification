@@ -1,7 +1,7 @@
 # Nebula 模板开发文档
 
 > 📚 本文属 Nebula 文档中心，主索引见 [README.md](../README.md)，完整指南见 [GUIDE.md](GUIDE.md)，**许可条款见 [LICENSE](../LICENSE)**；
-> 其他文档：[架构设计](ARCHITECTURE.md) · [API 接口](API.md) · 报文示例（随发行包提供 `docs/API_RAW_EXAMPLES.md`）
+> 其他文档：[架构设计](ARCHITECTURE.md) · [API 接口](API.md) · [报文示例](API_RAW_EXAMPLES.md)（SDK 接入文档随仓库发行处提供）
 > （本文件已从 `web/Template/README.md` 迁入 docs/，原位置留有跳转壳）
 
 给官网（portal）和发卡网（shop）做界面模板。**官网和发卡网都直接从 `web/Template/` 识别并加载模板**——在这里建好文件夹，后台模板管理立刻出现，前台立刻能选，改完刷新即生效，无需同步、无需碰其它目录。
@@ -275,7 +275,7 @@ var CFG = window.parent.__NB_GAMES__ || {};
 // 2. api 是相对官网根的路径（"api.php"），iframe 在子目录，必须基于顶层窗口解析！
 var API = new URL(CFG.api || 'api.php', window.parent.location.href).toString();
 
-// 2.5 后台下发的游戏参数（后台「官网运营 → 小游戏与排行榜 → 游戏参数」可配）：
+// 2.5 后台下发的游戏参数（后台「内容运营 → 小游戏与排行榜 → 游戏参数」可配）：
 //     CFG.cfg = { game:'模板id', duration:30, durations:{模板id:秒}, topN:10 }
 //     duration=全局默认时长(秒)；durations=各游戏单独时长；topN=榜单显示条数
 //     限时类游戏必须按「分游戏 > 全局默认」的优先级读，别把时长写死：
@@ -295,7 +295,7 @@ fetch(API, {
 });
 ```
 
-后台「官网运营 → 小游戏与排行榜」的总开关和游戏参数（**分游戏时长** / 默认时长 / 榜单条数 / 提交频控）对模板自带小游戏同样生效：开关与频控在服务端强制执行，时长与榜单条数经 `CFG.cfg` 下发、由游戏读取。
+后台「内容运营 → 小游戏与排行榜」的总开关和游戏参数（**分游戏时长** / 默认时长 / 榜单条数 / 提交频控）对模板自带小游戏同样生效：开关与频控在服务端强制执行，时长与榜单条数经 `CFG.cfg` 下发、由游戏读取。
 
 ---
 
@@ -351,7 +351,9 @@ Layout: hero, banner, features, flow, pricing, notice, board, faq
 - **后台可视化编辑**：以上 Layout 顺序与自定义区块内容，站长不用改文件也能在 **后台 → 界面模板 → 布局与自定义区块（官网 / 发卡网）** 里直接编辑——先选编辑端（官网 / 发卡网）再选模板（保存区块顺序 = 写回该端入口 css 头注释 Layout 行，分隔符兼容全角逗号 / 顿号；保存/新增区块 = 写 `sections/<id>.html` 或 `shop-sections/<id>.html`；删除区块 = 删文件并自动从布局顺序移除），前台即时生效
 - **保存不生效？** 保存后提示里若带「已忽略无效项」，说明输入里有非法字符（区块 id 仅限小写字母/数字/下划线）；顺序框保存后会自动规范化成英文逗号分隔
 - 改完刷新后台模板管理立即生效，无需改任何代码
-- 内置四款（云上农场/马里奥/水墨/STAR RAIDER）的名字写在 `lib/UiTemplate.php` 的 `$meta` 里作后备；自己写的模板用 css 注释就够了
+- 内置六款：`farm`（云上农场）/ `mario`（马里奥跳跳）/ `ink`（仙门水墨）/ `space`（STAR RAIDER）/ `gta5`（洛圣都 GTA）/ `lol`（英雄联盟，自带小游戏）
+  —— 前四款在 `web/assets/css/templates/`（旧式位置），后两款在 `web/Template/`（新目录）；
+  名字写在 `lib/UiTemplate.php` 的 `$meta` 里作后备；自己写的模板用 css 注释就够了
 
 ---
 
@@ -369,7 +371,7 @@ Layout: hero, banner, features, flow, pricing, notice, board, faq
 - [ ] 有**暂停按钮**（标题栏 ⏸，暂停后变 ▶ 可恢复，提示条同步提示「已暂停」）
 - [ ] 昵称：已登录不显示输入框直接账号上榜，未登录才显示自定义输入框
 - [ ] 音效：文件放模板文件夹，有静音开关，用户交互后才播放
-- [ ] 文件夹名 = CSS 选择器 id；入口文件命名正确（`web.css` / `shop.css`，不要多后缀）
+- [ ] 文件夹名 = `body.ui-<名>` 里的 `<名>`（如文件夹 `lol` → 选择器 `body.ui-lol`）；入口文件命名正确（`web.css` / `shop.css`，不要多后缀）
 - [ ] 浅色模板文字是深色（能看清）
 
 ---

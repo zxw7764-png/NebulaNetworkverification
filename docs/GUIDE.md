@@ -1,29 +1,28 @@
 # Nebula 网络验证
 
-一套基于 PHP + MySQL 的网络验证（授权）系统后端，提供客户端 API 与管理后台 API。官方提供 **C++、Python 与 C#** 三套协议同规格的开箱即用 SDK（**可在仓库发行处 Releases 下载**），易语言等其他语言依据接口文档直接对接。本文档为完整使用指南。
+一套基于 PHP + MySQL 的网络验证（授权）系统后端，提供客户端 API 与管理后台 API。官方提供 **C++、C#、Python、Rust 四种源码 SDK + DLL SDK（x86/x64，供易语言/Delphi 等调用）**，协议同规格开箱即用（**可在仓库发行处 Releases 下载**）。本文档为完整使用指南。
 
 ## 📚 文档中心
 
-全部功能文档统一放在 **`docs/`** 文件夹（三套 SDK 的接入文档随各自 SDK 分发包提供），点标题跳转：
+全部功能文档统一放在 **`docs/`** 文件夹（各语言 SDK 的接入文档随各自 SDK 分发包提供），点标题跳转：
 
 | 文档                                                     | 说明                                                                      |
 | ------------------------------------------------------ | ----------------------------------------------------------------------- |
 | [docs/ARCHITECTURE.md](ARCHITECTURE.md)           | 架构设计文档（分层架构 / 请求生命周期 / 关键链路时序图 / 安全设计对照）                                |
 | [docs/API.md](API.md)                             | 客户端 API 完整接口文档（协议、加签、各接口字段、离线宽限协议）                                      |
-| `docs/API_RAW_EXAMPLES.md`（随发行包提供） | 请求 / 响应原始报文示例（手写协议对接逐字节参照；仓库内不收录）                        |
+| [docs/API\_RAW\_EXAMPLES.md](API_RAW_EXAMPLES.md) | 请求 / 响应原始报文示例（手写协议对接逐字节参照）                                              |
 | `SDK.md`（随 C++ SDK 分发包提供）                             | C++ SDK 接入文档（初始化 / 登录 / 心跳 / 内置提示 / 完整性自校验）                             |
 | `SDK_PROTECTION.md`（随 C++ SDK 分发包提供）                  | C++ SDK 客户端加固指南（壳标记 / 代码混淆 / 反调试 / 反虚拟机，**默认关闭，按需开启**）                  |
 | `README.md`（随 Python SDK 分发包提供）                    | Python SDK 接入文档（协议同规格 / 内置 Pygame 登录界面 / 完整性自校验 / 自动更新 / 功能密钥 NF1）      |
 | `NebulaSDK.md`（随 C# SDK 分发包提供）                    | C# SDK 接入文档（.NET 10 / WinForms；登录 / 心跳 / 离线宽限 / 功能密钥 NF1 / 运行时防护与字符串混淆） |
 | [docs/TEMPLATE.md](TEMPLATE.md)                   | 界面模板开发文档（目录规范 / 小游戏 / 交互音效 / 布局与自定义区块）                                  |
 | [docs/SEALER.md](SEALER.md) | 加密客户端生成器说明（NebulaSealClient / 加载壳 / VMProtect 壳加固） |
-| `docs/OPS.md`（随发行包提供） | **运维手册**（上线检查清单 / 权限基线 / 定时任务 / 升级与回滚 / 备份恢复 / 故障排查 / 安全事件处置） |
 | [LICENSE](../LICENSE) | **使用许可协议**（允许 / 禁止范围、违法用途禁止、SDK 分发豁免、数据合规、第三方组件） |
 
 > ⚖️ 本项目**不是开源软件**，采用自有的使用许可协议：可自由部署自用，但不允许二次开发、修改与再分发。使用、部署、分发前请先阅读 [LICENSE](../LICENSE) 全文。
 
 > 界面模板使用与后台可视化编辑（换肤 / 布局与自定义区块 / 小游戏参数）的操作入口在管理后台  
-> 「官网运营 → 界面模板 / 官网内容 / 小游戏与排行榜」，开发规范见 docs/TEMPLATE.md。
+> 「内容运营 → 界面模板 / 官网内容 / 小游戏与排行榜」，开发规范见 docs/TEMPLATE.md。
 
 ## 功能一览
 
@@ -44,11 +43,11 @@
 | 📈 留存复购    | D1/D3/D7 队列留存、用户与代理复购率、DAU/WAU/MAU 活跃分层、充值趋势                                                                               |
 | 📝 日志风控    | 全量操作日志，异常 IP 识别，请求限流，单卡尝试限流与卡密枚举防护                                                                                         |
 | 👥 用户组     | 分组管理，差异化设备数上限；可按卡类型指定激活后归属                                                                                                 |
-| 🛒 发卡商城    | 内置发卡网 `/shop/`（易支付 / 码支付 / V免签自动发货 / 人工收款 / 微信支付官方 / 微信JSAPI / 支付宝官方），商品化发卡（系统卡密 / 外部卡密池导入）、6 种商品展示样式、分类页签、订单批量处理；支持跳转外链模式 |
-| 🌐 官网门户    | `/web/` 独立官网：注册登录 / 激活 / 设备管理 / 留言板 / 用户反馈 / 价格套餐 / 购买商家 / 效果展示，文案与主题色、背景图后台可配                                             |
+| 🛒 发卡商城    | 内置发卡网 `/shop/`（易支付 / 码支付 / V免签自动发货 / 人工收款 / 微信支付官方 / 微信JSAPI / 支付宝官方），商品化发卡（系统卡密 / 外部卡密池导入）、5 种商品布局（网格 / 紧凑 / 列表 / 侧栏 / 精选）、2 种详情形态（整页 / 弹窗）、分类页签、订单批量处理；支持跳转外链模式 |
+| 🌐 官网门户    | `/web/` 独立官网，8 个内置区块：首屏 / 特性 / 截图 / 流程 / 套餐 / 商家 / 公告 / 留言板 / 常见问题（FAQ）；另含注册登录、卡密激活、设备管理、订单查询、卡密找回、小游戏与排行榜、用户反馈；文案、主题色、背景图、区块顺序后台可配 |
 | 🧩 多软件分站   | 多软件各自独立官网（`?app=` 识别），分站文案 / Logo / 主题色 / 背景图 / 模板可单独覆盖总站；总站白页模式严格分流                                                       |
-| 🎨 界面模板    | 官网与发卡网各内置 7 套 UI 模板（小清新 / 极简留白 / 樱花 / 午夜蓝金 / 素雅纸感 / 动漫霓虹 / 可爱马卡龙），一键换肤，优先于主题色                                              |
-| 🛡️ IP 黑名单 | 单 IP / CIDR 段（IPv4/IPv6）黑名单，命中后全站所有页面与接口以自定义错误页拦截                                                                          |
+| 🎨 界面模板    | 官网与发卡网各内置 6 套 UI 模板（云上农场 / 马里奥跳跳 / 仙门水墨 / STAR RAIDER / 洛圣都 GTA / 英雄联盟），一键换肤，优先于主题色；模板统一放 `web/Template/<id>/`，新建文件夹后台立即可选 |
+| 🛡️ IP 黑名单 | **两套并存**：①「系统设置 → 安全 → IP 黑名单」纯文本配置，支持单 IP / CIDR 段（IPv4/IPv6），在 `bootstrap` 阶段生效、**全站所有页面与接口**命中即以 403 错误页拦截；②「防护中心 → IP 黑名单」数据库表 `nb_ip_bans`，限时或永久，在客户端 API 入口的限流之前生效、命中返回 `4007`（可区分解封时间，供 SDK 提示）。回环/内网地址均自动放行 |
 | 🗂️ 文件管理   | 文件完整性基准校验（sha256 全站比对）+ Webshell 特征挂马扫描 + 受保护文件查看/删除                                                                       |
 | 🔒 通信加密    | Nebula 3.1.3：ECDH P-256 会话握手 + AES-256-GCM 信封 + seq 防重放（客户端零静态对称机密）                                                       |
 | 📮 响应防伪造   | 服务端私钥对每条响应签名（ES256），客户端内置公钥验签，伪造服务器在握手阶段即被识别                                                                    |
@@ -132,16 +131,17 @@ Nebula网络验证/
 │   ├── inc/session.php     会话引导（NBAGSID，页面与接口共用）
 │   ├── assets/             前端资源（css/main.css + js/agent.js，自包含）
 │   └── handlers/           各代理接口（登录/注册/生成/卡密/批次/改密）
-├── web/                    官网门户（注册/激活/留言板/反馈/套餐/截图）
-│   ├── index.php           官网首页（多软件 ?app= 分站识别 + 总站白页）
-│   ├── api.php             官网 API 入口
+├── web/                    官网门户（注册/激活/留言板/反馈/套餐/截图/小游戏/卡密找回）
+│   ├── index.php           官网首页（多软件 ?app= 分站识别 + 总站白页 + 区块 Layout）
+│   ├── api.php             官网 API 入口（26 个 action，明文 JSON + 会话 Cookie + CSRF）
 │   ├── inc/portal.php      引导文件（站点信息 / webSetting 分软件覆盖取值）
-│   └── assets/             前端资源（site.css 深空样式 + ui-templates.css 界面模板）
+│   ├── Template/           界面模板统一开发目录（<id>/web.css 官网 + shop.css 发卡 + game.html 小游戏）
+│   └── assets/             前端资源（css/site.css 深空样式 + js/site.js 交互 + js/portal-games.js 小游戏）
 ├── shop/                   发卡网前台（内置商店 / 外链 302 跳转）
-│   ├── index.php           商店页（6 种商品展示样式 + 界面模板换肤）
+│   ├── index.php           商店页（5 种商品布局 + 2 种详情形态 + 界面模板换肤）
 │   ├── api.php             商店 API 入口（下单/查询/登录）
 │   ├── notify.php          支付异步回调（易支付等）
-│   └── assets/             前端资源（shop.css + ui-templates.css 界面模板）
+│   └── assets/             前端资源（shop.css + shop.js；templates/ 为旧式模板兼容位置，新模板优先放 web/Template/）
 ├── lib/                    核心库
 │   ├── bootstrap.php       引导文件（所有入口必须先加载）
 │   ├── Config.php          配置读取
@@ -167,6 +167,10 @@ Nebula网络验证/
 │   ├── AdminPermission.php RBAC 权限表（未登记即拒绝）
 │   ├── RuntimePolicy.php · RuntimeGuard.php     运行时防护策略下发 / 心跳遥测合并
 │   ├── RuntimeRiskEngine.php · RuntimeEventService.php  事件风险评估 / 上报入库与自动处置
+│   ├── RiskScore.php       风险评分（自动冻结/拉黑的判定依据）
+│   ├── IpBan.php           IP 黑名单（精确 IP，限时/永久，60s 负缓存，内网保护）
+│   ├── SchemaMigrate.php   数据库迁移注册表与执行器（CLI 与后台升级流程共用）
+│   ├── UiTemplate.php      界面模板识别（扫描 web/Template/ 与旧式 assets 位置，单一事实来源）
 │   ├── Shop.php · ShopAuth.php  发卡商城与前台鉴权
 │   ├── Pay.php             支付渠道对接
 │   ├── Util.php            工具函数
@@ -181,13 +185,14 @@ Nebula网络验证/
 │   ├── _cli_guard.php      CLI 守卫（install/ 下脚本仅限命令行执行）
 │   ├── clear_logs.php      日志清理工具（--dry-run 预演 / --yes 执行）
 │   └── nginx.conf.example  Nginx 部署配置示例
-├── （SDK 分发包，不入库）         三套 SDK（C++ / Python / C#），随仓库 Releases 提供
+├── （SDK 分发包，不入库）         五种 SDK（C++ / C# / Python / Rust + DLL x86/x64），随仓库 Releases 提供
 │                              ⚠ 接入 / 加固 / Python / C# 各一份文档，随包内提供
 ├── docs/
 │   ├── ARCHITECTURE.md     架构设计文档（分层架构 / 关键链路时序图 / 安全设计对照）
-│   ├── API.md              完整接口文档
+│   ├── API.md              完整接口文档（客户端协议 + 官网互动接口 + 管理端接口）
 │   ├── API_RAW_EXAMPLES.md 请求/响应原始报文示例
-│   └── TEMPLATE.md         界面模板开发文档
+│   ├── TEMPLATE.md         界面模板开发文档
+│   └── SEALER.md           加密客户端生成器说明（NebulaSealClient）
 ├── logs/                   日志目录
 ├── cron.php                定时清理任务
 └── .htaccess               安全规则与路由重写
@@ -221,7 +226,7 @@ Nebula网络验证/
 2. 确保 `config/` 与 `logs/` 目录**可写**
 3. 浏览器访问 `http://你的域名/install/install.php`
 4. 按向导填写数据库信息与管理员账号
-5. 安装完成后**立即删除 `install` 目录**（安装锁正本已存于 `config/install.lock`，删除 install 目录不影响站点访问）
+5. 安装完成后**立即删除 `install` 目录**
 6. 记录向导第 3 步显示的响应签名公钥（客户端 `kRespSignPubKey` 需要用到；3.1 起无静态对称密钥）
 
 ### 方式二：手动安装
@@ -257,7 +262,7 @@ INSERT INTO nb_admins (username, password, nickname, role, status, created_at)
 VALUES ('admin', '<bcrypt哈希>', 'admin', 1, 1, UNIX_TIMESTAMP());
 ```
 
-1. 在 `config/` 目录下新建空文件 `install.lock`（作为安装锁正本），然后删除 `install` 目录
+1. 删除 `install` 目录
 
 ### 安装后自检
 
@@ -446,10 +451,17 @@ curl -X POST "http://127.0.0.1/admin/index.php?action=dashboard" \
 
 ### 方式一：用现成 SDK（推荐）
 
-三套 SDK（C++ / Python / C#）发行版可在**仓库发行处（Releases）下载**，含完整接入文档与示例工程。
+五种 SDK 发行版可在**仓库发行处（Releases）下载**，含完整接入文档与示例工程：
 
-C++ SDK 为 header-only：**把分发包内的整个 SDK 目录（聚合入口 `nebula_sdk.hpp` + `nebula/` 子模块）拖进项目即可**，无需预编译。  
-📘 完整接入文档见包内 **`SDK.md`**（初始化/登录/心跳/内置提示/完整性自校验/离线宽限全说明）。  
+| SDK | 形态 | 说明 |
+| --- | --- | --- |
+| C++ | header-only | 把 `nebula_sdk.hpp` + `nebula/` 拖进项目即可，无需预编译 |
+| C# | .NET 类库 | `NebulaClient.cs` 等源文件直接加入工程 |
+| Python | 源码包 | 含 UI 登录窗口（flet）与保护模块 |
+| Rust | cargo crate | 解压后作依赖引入，参考 `examples/basic.rs` |
+| DLL | x86 / x64 | 供易语言 / Delphi / 任意支持调 DLL 的语言；含 `.dll` + `.lib` + 头文件 + 文档 |
+
+📘 C++ 完整接入文档见包内 **`SDK.md`**（初始化/登录/心跳/内置提示/完整性自校验/离线宽限全说明）。  
 🛡️ 需要防破解时再看包内 **`SDK_PROTECTION.md`**：同目录的  
 `nebula_protect.hpp` 提供壳标记（VMProtect/Themida）、代码混淆、反调试/反虚拟机检测，  
 **默认全部关闭**，加一行 `NEBULA_HARDEN=1` 即可全开。
@@ -686,7 +698,7 @@ https://你的域名/cron.php?key=<security.cron_secret，或自动生成的 log
 | 后台入口       | 修改 `config.php` 中 `admin.path`，改为不易猜测的名称   |
 | IP 白名单     | 后台仅允许固定 IP 访问（`admin.ip_whitelist_enable`） |
 | 调试开关       | 生产环境关闭 `debug` 和 `log.record_raw`          |
-| install 目录 | 安装完成后立即删除（锁正本 config/install.lock 会保留）          |
+| install 目录 | 安装完成后立即删除                                  |
 | 数据库        | 使用独立低权限账号，不要用 root                         |
 | 备份         | 定期备份数据库与 `config/config.php`               |
 
@@ -717,22 +729,6 @@ nonce 被重复使用。确保每次请求生成新的随机 nonce（≥8 位）
 **Q: 卡密生成很慢**
 
 生成 10000 张约需数秒，属正常（每张都要做唯一性检查）。如需更快可增大卡密长度或减少段数。
-
-**Q: 后台登录提示成功，随即又被踢回登录页**
-
-通常是**纯 HTTP 站点 + 会话 Cookie 带 Secure 标记**：浏览器会直接丢弃 Secure Cookie，
-登录接口虽成功（token 只在响应体里），但下一个请求就「未登录」。
-2.66.4.16 起服务端已按请求真实协议自适应（HTTPS 加 Secure、HTTP 不加）；
-旧版本临时解法：给站点启用 HTTPS，或把 `config/config.php` 里的
-`admin.cookie_secure` 改为 `false`。若升级到新版仍复现，请确认反向代理
-（如 nginx/宝塔/CDN）已透传 `X-Forwarded-Proto: https`。
-
-**Q: 删除 install 目录后，访问网站跳转到 install/install.php**
-
-旧版本的「已安装」判断依赖 `install/install.lock`，删整个目录会把锁一起删掉。
-2.66.4.16 起锁的正本写入 `config/install.lock`，删除 install 目录不再影响判断；
-存量站点执行 `php install/migrate.php run` 补写即可（或手动在 `config/` 下
-新建空的 `install.lock` 文件）。
 
 ## 许可
 

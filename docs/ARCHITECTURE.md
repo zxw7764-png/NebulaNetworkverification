@@ -1,8 +1,8 @@
 # Nebula 网络验证系统 · 架构设计文档
 
 > 📚 本文属 Nebula 文档中心，主索引见 [README.md](../README.md)，完整指南见 [GUIDE.md](GUIDE.md)，**许可条款见 [LICENSE](../LICENSE)**；
-> 其他文档：[API 接口](API.md) · [界面模板](TEMPLATE.md) · [加密客户端生成器](SEALER.md) · 报文示例（随发行包提供 `docs/API_RAW_EXAMPLES.md`）·
-> [C++ SDK 接入] · [C++ SDK 加固] · [Python SDK]（三套 SDK 文档随仓库发行处（Releases）的 SDK 分发包提供）
+> 其他文档：[API 接口](API.md) · [报文示例](API_RAW_EXAMPLES.md) · [界面模板](TEMPLATE.md) · [加密客户端生成器](SEALER.md) ·
+> [C++ SDK 接入] · [C++ SDK 加固] · [Python SDK]（各语言 SDK 文档随仓库发行处（Releases）的 SDK 分发包提供）
 
 本文档描述 Nebula 网络验证系统的整体架构、请求生命周期、关键链路时序与安全设计，
 面向二次开发、安全审计与私有化部署运维人员。
@@ -97,12 +97,17 @@ flowchart TD
 2. **安全响应头**：`nosniff`、`X-Frame-Options`、`Referrer-Policy`、`COOP`、`Permissions-Policy`；
    HTTPS 时追加 HSTS；CSP 使用**每请求随机 nonce** 白名单 `script-src`
 3. `OPTIONS` 预检直接 204 返回
-4. 加载 48 个核心库类（顺序固定，见 `lib/bootstrap.php` 的 `require_once` 段；另有 `error_page.php` 用于统一错误页）
+4. 加载 52 个核心库类（顺序固定，见 `lib/bootstrap.php` 的 `require_once` 段；另有 `error_page.php` 用于统一错误页）
 5. 载入 `config/config.php` → `Config::load()`
 6. 初始化 `Database` / `Crypto` / `Logger` / `Cache`（缓存配置可被后台设置覆盖）
-7. **IP 黑名单**校验（精确 IP 或 CIDR，命中输出自定义 403 页）
+7. **静态 IP 黑名单**校验（设置项 `ip_blacklist`，精确 IP 或 CIDR 段；命中输出 403 错误页，**全站生效**）
 8. 解析后台目录名（数据库中 `admin_path`，回落 `admin`）并加载该目录下的 `AdminAuth.php`
 9. 注册**全局异常 / 错误 / 致命错误**处理器，统一落日志
+
+> **两套 IP 黑名单的分工**（易混淆）：
+> - 第 7 步这套是**配置文件式**（后台「系统设置 → 安全」），支持 CIDR、全站拦截、返回 403，适合「整段拉黑机房 IP」；
+> - 另一套是**数据库表式**（`nb_ip_bans`，后台「防护中心 → IP 黑名单」），只作用于客户端 API，
+>   在 `api/index.php` 的限流之前检查、命中返回 `4007`（见 2.2），适合「按风险会话临时封禁」。
 
 ### 2.2 客户端 API 管线
 
@@ -120,6 +125,7 @@ sequenceDiagram
 
     SDK->>API: POST handshake { app_key, eph_pub, nc, ts, mhash }（明文）
     API->>API: 注册 shutdown 统计钩子
+    API->>API: IP 黑名单校验（Util::ip → IpBan::hit，命中 4007，位于限流之前）
     API->>SW: resolve(input) 按 app_key 识别软件
     SW-->>API: 软件行（失败 → 1004）
     API->>CR: ECDH P-256 交换 → HKDF 派生 sk_enc / sk_mac / sk_enc_rsp
@@ -137,7 +143,7 @@ sequenceDiagram
     API-->>SDK: { data, sig(ES256, data|sid), code } 响应信封
 ```
 
-各阶段失败的错误码：`1001` 参数、`1004` 软件无效、`5001` 限流、
+各阶段失败的错误码：`1001` 参数、`1004` 软件无效、`4007` IP 被封禁、`5001` 限流、
 `5002` 验签/解密失败、`5003` 时间戳超窗、`5004` 重放、`6001` 版本过低、`6002` 维护中。
 
 > **统计可靠性**：调用统计注册在 `register_shutdown_function`，而非 `try/finally`——
@@ -357,7 +363,7 @@ sequenceDiagram
 ```
 
 微信 V3 回调的验签、解密与应答规范见 [`docs/API.md`](API.md) 的「支付回调（异步通知）」章节，
-协议级单测见 `tests/wechat_v3_notify_test.php`（作者本地测试脚本，不在仓库内，随发行包也不分发）。
+协议级单测见 [`tests/wechat_v3_notify_test.php`](../tests/wechat_v3_notify_test.php)。
 
 ---
 
@@ -406,7 +412,7 @@ sequenceDiagram
 
 ### 9.3 发布与迁移
 
-- **发布工具**：`deploy/make_release.php`（仅开发站；作者本地工具，不在仓库内），提供 `pack` / `diff` 两个子命令，
+- **发布工具**：`deploy/make_release.php`（仅开发站），提供 `pack` / `diff` 两个子命令，
   内置敏感文件硬阻断 `assertNoSensitive`
 - **空白包 vs 更新包**：`install/migrate_*.php` **不随空白包分发**（`.gitignore` 忽略），
   全新安装由 `schema.sql` 直接建库到基线版本；升级迁移脚本随**更新包**分发
@@ -414,14 +420,7 @@ sequenceDiagram
   1. **空白安装包**（全新安装分发）：`php deploy/make_release.php pack --src=yanzheng/ --out=releases/<版本> --version=<版本>`
      → `releases/<版本>/nebula-<版本>.zip` + `MANIFEST.txt`（逐文件 md5）
   2. **在线更新包**（版本服务器侧发布、存量站点升级）：在版本服务器上执行 `python pack.py <版本号> <站点根目录> [输出.zip]`
-     → zip 内含 `manifest.json`（product / version / min_version / schema_version / channel / files / **hashes**）+ 全量文件，并输出 SHA-256 校验值
-     * `files` 是路径数组（版本服务器 `VersionManager::validateManifest` 校验该字段非空）；
-       `hashes` 是 `path => sha256` 关联数组，后台「系统更新」预检依赖它识别本站被改动的文件。
-       **缺 `hashes` 的旧包仍可升级，但预检自动降级为「全量覆盖」提示。**
-     * 排除 `deploy/`、`tests/`、`_pkg/`、`releases/`、`update-system/` 等开发与制品目录；
-       `data/`、`logs/`、`uploads/`、`pack/` 仅保留 `.gitkeep`、`.htaccess` 骨架（2026-10-26 修复：
-       此前 2.66.4.12 包误将 `deploy/make_release.php`、`tests/contract/*` 与
-       `update-system/lib/{License,VersionManager,AdminAuth}.php` 分发进客户站点根目录）
+     → zip 内含 `manifest.json`（product / version / min_version / schema_version / channel / download_url / sha256 / files）+ 全量文件，并输出 SHA-256 校验值
 3. **发布**：把更新包路径与 SHA-256 填入版本服务器的 `releases/<版本>/manifest.json`，
    执行 `php deploy_add_version.php`（或版本服务器后台「版本发布」）写入更新库。
    **生产环境直接用远程 API 上传**（远程版本服务器 `https://nebula.baigee.fun`，版本服务部署在**根目录**）：
@@ -429,9 +428,7 @@ sequenceDiagram
    （账号密码属内部凭据，见 `.catpaw/skills/nebula-development/SKILL.md`，不写入公开文档）
    接口会自动解析包内 manifest、落盘 `releases/<版本>/update.zip` 并写入版本库（见 `.catpaw/skills/nebula-development/SKILL.md`）
 - 增量更新包（可选）：`php deploy/make_release.php diff <旧目录> <新目录> --out=FILE.zip`
-  → 收录「新增 + 变更」文件，包内同时产出 `manifest.json`（带 `hashes`，后台预检用）、
-  `MANIFEST.txt`（人读的 md5 清单）与 `DELETED.txt`（应删除清单）。
-  三个都是**包内元数据**，`UpdatePackage::META_FILES` 会阻止它们被解压进站点根目录。
+  → 收录「新增 + 变更」文件，生成 `MANIFEST.txt`（新文件 md5 清单）与 `DELETED.txt`（应删除清单）
 - **迁移执行器**：`php install/migrate.php status|run`，以 `settings.skey='schema_version'`
   登记数据库版本，`MIGRATIONS` 表按版本升序补跑，文件缺失即终止（绝不半升级）
 
@@ -445,9 +442,9 @@ sequenceDiagram
 | 通信安全 | `Crypto`、`Grace`（离线票据 / 响应签名）、`Guard`（风控）、`RateLimit`、`Captcha` |
 | 认证与权限 | `AdminAuth`（位于后台目录）、`AdminPermission`、`Session`、`SessionCookie`、`Totp`、`Auth`、`LoginMethod`、`ShopAuth`、`Tenant` |
 | 业务 | `Software`、`Policy`、`Quota`、`Points`、`Card`、`Device`、`DeviceFp`、`Heartbeat`、`Version`、`Agent`、`AgentCode`、`AgentRecharge`、`WebInteract` |
+| 防护 | `IpBan`（IP 黑名单，精确 IP + 60s 负缓存 + 内网保护）、`RiskScore`（风险评分） |
 | 商城与支付 | `Shop`、`Pay`、`UiTemplate` |
-| 运维 | `Logger`、`Audit`、`SecReport`、`FileGuard`、`Backup`、`Health`、`Deleter`、`Setting`、`UpdatePackage`（升级包解析 / 哈希比对 / 保护目录） |
-| 扩展 | `Event`（事件派发；客户入口为项目根 `custom.php`，不进更新包，见 [EXTENDING.md](EXTENDING.md)） |
+| 运维 | `Logger`、`Audit`、`SecReport`、`FileGuard`、`Backup`、`Health`、`Deleter`、`Setting`、`SchemaMigrate`（迁移注册表 + 执行器，CLI 与升级流程共用） |
 | 运行时安全（2.65.32：sticky 硬证据事件 → 自动冻结设备 + 作废卡密） | `RuntimePolicy`、`RuntimeGuard`、`RuntimeRiskEngine`、`RuntimeEventService` |
 
 ---
@@ -467,6 +464,7 @@ sequenceDiagram
 | 令牌泄露 | token + session_key 分离、UA/IP 绑定、HttpOnly Cookie | `admin/AdminAuth.php` |
 | 越权 | RBAC 默认拒绝 + 多租户 `Tenant` | `lib/AdminPermission.php`、`lib/Tenant.php` |
 | 暴力破解 | 失败锁定（账号+IP 双维）+ 限流 + 验证码 | `lib/RateLimit.php`、后台 `handlers/login.php` |
+| 已知恶意来源 | 静态黑名单（IP/CIDR，全站 403）+ 动态黑名单（表 `nb_ip_bans`，客户端 API 4007） | `lib/bootstrap.php`、`lib/IpBan.php`、`api/index.php` |
 | 目录遍历 / 直访 | `.htaccess` 禁 `config|lib|logs|data`、禁 handlers 直访 | `.htaccess` |
 | 服务器抖动误伤 | 离线宽限票据（短时、可钳制） | `lib/Grace.php` |
 

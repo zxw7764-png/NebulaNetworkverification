@@ -1,11 +1,11 @@
 # Nebula 网络验证
 
-> **当前版本：2.66.4.17**（版本变更说明随发行处的更新包提供，仓库不再内置 CHANGELOG）
+> **当前版本：2.66.4.40**（版本变更说明随发行处的更新包提供，仓库不再内置 CHANGELOG）
 
 一套基于 PHP + MySQL 的网络验证（授权）系统后端，提供客户端 API 与管理后台 API。
 通信协议为 **Nebula 3.1.3**：ECDH P-256 会话握手 + AES-256-GCM 信封 + seq 防重放，客户端零静态对称机密。
 
-官方提供 C++ / Python / C# 三套协议同规格的 SDK和为已有EXE一键加密的客户端（**可在仓库发行处 Releases 下载**），易语言等其他语言依据接口文档直接对接。
+官方提供 **C++ / C# / Python / Rust 四种源码 SDK + DLL SDK（x86/x64，供易语言等调用）**，以及为已有 EXE 一键加密的客户端（**均可在仓库发行处 Releases 下载**）。
 
 ## 📚 详细文档
 
@@ -15,12 +15,10 @@
 | --- | --- |
 | **[docs/GUIDE.md](docs/GUIDE.md)** | **完整使用指南**（功能一览 / 快速部署 / 管理后台 / 客户端对接 / 常见问题） |
 | [docs/API.md](docs/API.md) | 客户端 API 完整接口文档（3.1.3 协议、握手、各接口字段、离线宽限协议） |
-| `docs/API_RAW_EXAMPLES.md`（随发行包提供） | 请求 / 响应原始报文示例（手写协议对接逐字节参照；仓库内不收录） |
+| [docs/API_RAW_EXAMPLES.md](docs/API_RAW_EXAMPLES.md) | 请求 / 响应原始报文示例（手写协议对接逐字节参照） |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计文档（分层架构 / 请求生命周期 / 安全设计对照） |
 | [docs/TEMPLATE.md](docs/TEMPLATE.md) | 界面模板开发文档（目录规范 / 小游戏 / 布局与自定义区块） |
 | [docs/SEALER.md](docs/SEALER.md) | 加密客户端生成器说明（NebulaSealClient / 加载壳 / VMProtect 壳加固） |
-| `docs/OPS.md`（随发行包提供） | **运维手册**（上线检查清单 / 权限基线 / 定时任务 / 升级与回滚 / 备份恢复 / 故障排查 / 安全事件处置）；官网文档中心可在线阅读 |
-| [docs/EXTENDING.md](docs/EXTENDING.md) | **扩展开发指南**（在 `custom.php` 里监听注册/登录/激活/封禁/到期事件，不改核心文件且升级不覆盖） |
 | [LICENSE](LICENSE) | **使用许可协议**（允许 / 禁止范围、违法用途禁止、SDK 分发豁免、数据合规、第三方组件） |
 
 ## ⚡ 速览
@@ -30,7 +28,7 @@
 - **客户端对接**：SDK 在仓库发行处（Releases）下载，或按 [docs/API.md](docs/API.md) 手写协议（ECDH 握手 → GCM 信封）
 - **管理后台**：浏览器访问安装时生成的后台入口（默认形如 `admin/xxxxxx/`，需携带入口 token），部署后建议改名后台目录
 
-> 界面模板与官网内容运营入口在管理后台「官网运营」，开发规范见 [docs/TEMPLATE.md](docs/TEMPLATE.md)。
+> 界面模板与官网内容运营入口在管理后台「内容运营」，开发规范见 [docs/TEMPLATE.md](docs/TEMPLATE.md)。
 
 ## 📦 安装
 
@@ -40,7 +38,7 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| PHP | **8.0+**，且启用 `pdo_mysql`、`openssl`、`json` 扩展（`curl` 用于安装时自动激活授权，建议开启） |
+| PHP | **8.0+**，且启用 `pdo_mysql`、`openssl`、`json`、`mbstring` 扩展（`curl` 用于安装时自动激活授权，建议开启） |
 | MySQL | **5.7+**（建议 8.0），需有建库 / 建表权限的数据库账号 |
 | Web 服务器 | Apache 或 Nginx，需支持 URL 重写（仓库已带 `.htaccess` / `nginx.conf.example` 规则） |
 | 目录权限 | `config/` 目录必须可写（安装时要写入 `config/config.php`） |
@@ -91,7 +89,7 @@ http(s)://你的域名/install/install.php
 
 **立即手动删除整个 `install/` 目录**——原因：
 
-- 向导内置安全守卫：检测到安装锁（`install/install.lock` 或 `config/install.lock`）即拒绝一切重装提交，防止覆盖 `config.php`、重建管理员；
+- 向导内置安全守卫：检测到 `install/install.lock` 即拒绝一切重装提交，防止覆盖 `config.php`、重建管理员；
 - 但 `install/` 目录若长期留在线上，仍存在被利用 / 被重装的风险。
 
 删除方式任选其一：
@@ -103,19 +101,15 @@ rm -rf install
 
 或直接在文件管理器中删除 `install/` 文件夹。删除后再次访问 `install/install.php` 将返回 404 / 403，表示防护生效。
 
-> 安装锁的**正本**存放在 `config/install.lock`（向导安装时自动写入），删除 `install/` 目录**不影响站点前台、后台与发卡的正常访问**。
-> 如需重新安装，请**同时删除** `install/install.lock` 与 `config/install.lock` 两个锁文件。
-> 2.66.4.16 之前安装的存量站点升级后，执行 `php install/migrate.php run` 可自动补写正本锁。
-
 ### 8. 访问管理后台
 
-打开浏览器，访问**安装时设置的后台入口路径**（默认形如 `nbXXXXXX`），并携带入口密钥：
+打开浏览器，访问**安装时设置的后台入口路径**（安装向导强制改名，默认形如 `nb` + 8 位随机十六进制，如 `nb2d5bf1`），并携带入口 token：
 
 ```
-http(s)://你的域名/<后台路径>/?k=<admin_entry_key>
+http(s)://你的域名/<后台目录名>/?entry=<admin_entry_key>
 ```
 
-`<admin_entry_key>` 即安装时自动生成的后台入口 token（优先存于数据库 `nb_settings` 表的 `skey = 'admin_entry_key'`，回落读取 `config/config.php`）。首次访问成功后写入 cookie，后续免带。登录后建议到后台「系统设置」修改默认密码、并按需调整后台目录名以增强安全。
+`<admin_entry_key>` 即安装时自动生成并写入 `config/config.php` 的 `admin_entry_key`（也可在数据库 `nb_settings` 表的 `skey = 'admin_entry_key'` 查到）。登录后建议到后台「系统设置」修改默认密码、并按需调整后台目录名以增强安全。
 
 ## 📄 许可证
 
