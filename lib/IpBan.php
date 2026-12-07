@@ -40,6 +40,12 @@ class IpBan
         $key = 'ipban:' . $ip;
         $cached = Cache::get($key);
         if (is_array($cached)) {
+            // 负缓存：上次查过、库里没有（或已过期）。必须在这里直接判空返回，
+            // 否则会把这个标记当成"一条永久封禁记录"（expire_at 缺失 = 0）放行不下去，
+            // 表现为「没封任何 IP 却一直报 IP 黑名单拦截」。
+            if (!empty($cached['none'])) {
+                return null;
+            }
             // 缓存里也存了过期判断，避免缓存比库还「长寿」
             if ((int) ($cached['expire_at'] ?? 0) === 0 || (int) $cached['expire_at'] > time()) {
                 return $cached;
