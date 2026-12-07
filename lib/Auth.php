@@ -30,9 +30,9 @@ class Auth
             return ['ok' => false, 'code' => 1004, 'msg' => '当前仅支持激活码登录，无需注册', 'data' => null];
         }
 
-        $username = trim((string) Util::get($in, 'username', ''));
-        $password = (string) Util::get($in, 'password', '');
-        $email    = trim((string) Util::get($in, 'email', ''));
+        $username = trim(Util::raw($in, 'username', ''));
+        $password = Util::raw($in, 'password', '');
+        $email    = trim(Util::raw($in, 'email', ''));
 
         // 参数校验
         if (!preg_match('/^[a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,32}$/u', $username)) {
@@ -184,8 +184,8 @@ class Auth
 
         switch ($method) {
             case LoginMethod::PASSWORD:
-                $username = trim((string) Util::get($in, 'username', ''));
-                $password = (string) Util::get($in, 'password', '');
+                $username = trim(Util::raw($in, 'username', ''));
+                $password = Util::raw($in, 'password', '');
                 if ($username === '' || $password === '') {
                     return self::fail(1001, '请输入用户名和密码');
                 }
@@ -194,15 +194,15 @@ class Auth
                 return $r;
 
             case LoginMethod::USERNAME_CODE:
-                $username = trim((string) Util::get($in, 'username', ''));
-                $code     = strtoupper(trim((string) Util::get($in, 'code', '')));
+                $username = trim(Util::raw($in, 'username', ''));
+                $code     = strtoupper(trim(Util::raw($in, 'code', '')));
                 if ($username === '' || $code === '') {
                     return self::fail(1001, '请输入用户名和激活码');
                 }
                 return self::loginByCard($code, $username);
 
             case LoginMethod::CODE:
-                $code = strtoupper(trim((string) Util::get($in, 'code', '')));
+                $code = strtoupper(trim(Util::raw($in, 'code', '')));
                 if ($code === '') {
                     return self::fail(1001, '请输入激活码');
                 }

@@ -30,7 +30,7 @@ class Card
      */
     public static function activate(array $in, array $user, int $softwareId = 0): array
     {
-        $code = strtoupper(trim((string) Util::get($in, 'code', '')));
+        $code = strtoupper(trim(Util::raw($in, 'code', '')));
         if ($code === '') {
             return ['ok' => false, 'code' => 1001, 'msg' => '请输入激活码', 'data' => null];
         }
@@ -274,12 +274,12 @@ class Card
         $duration   = (int) Util::get($in, 'duration', 86400 * 30);
         $maxDevices = max(1, min(99, (int) Util::get($in, 'max_devices', 1)));
         $groupId    = (int) Util::get($in, 'group_id', 0);
-        $prefix     = preg_replace('/[^A-Za-z0-9]/', '', (string) Util::get($in, 'prefix', ''));
-        $name       = mb_substr((string) Util::get($in, 'name', ''), 0, 120);
+        $prefix     = preg_replace('/[^A-Za-z0-9]/', '', Util::raw($in, 'prefix', ''));
+        $name       = mb_substr(Util::raw($in, 'name', ''), 0, 120);
         $expireDays = (int) Util::get($in, 'expire_days', 0); // 卡密本身有效期天数，0=永久
-        $remark     = mb_substr((string) Util::get($in, 'remark', ''), 0, 250);
+        $remark     = mb_substr(Util::raw($in, 'remark', ''), 0, 250);
         // 卡密格式模板：X=字母数字（去易混淆） D=纯数字，其余字符原样（常用 -）
-        $format     = strtoupper((string) Util::get($in, 'format', 'XXXX-XXXX-XXXX-XXXX'));
+        $format     = strtoupper(Util::raw($in, 'format', 'XXXX-XXXX-XXXX-XXXX'));
         if (($err = Util::validCardTemplate($format)) !== true) {
             return ['ok' => false, 'code' => 1001, 'msg' => '卡密格式：' . $err, 'data' => null];
         }

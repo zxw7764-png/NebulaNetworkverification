@@ -4,6 +4,23 @@
 版本号遵循语义化版本（`主.次.修订`）。每次发版请在本文件顶部追加条目，并同步
 `lib/bootstrap.php` 的 `NB_VERSION`；发布到版本更新系统时，把对应条目整理为 `release_notes`。
 
+
+## [2.66.4.41] - 2026-12-07
+
+### 修复：迁移基线自相矛盾、版本唯一键缺 software_id、数组入参返回 500
+
+- **迁移基线三处不一致（会导致升级缺表）**：`SchemaMigrate::BASELINE` 是 `2.65.11`、`schema.sql` 种子是 `2.65.16`、`NB_VERSION` 是 `2.66.4.x`，三个数互不相同；而 `MIGRATIONS` 还登记着 6 个已从代码树删除的迁移文件（`admin_totp` / `admin_session_bind` / `key_rotation` / `tenant` / `online_stats` / `feature_key`）。`run()` 只要发现任一文件缺失就整体中止——连后面还能跑的迁移一起停摆，结果 `nb_ip_bans` 建不出来、后台 IP 黑名单页 500。
+  - 已把三者统一到 `2.66.4.41`；移除 6 条幽灵登记（其 DDL 自 2.65.16 起已并入 schema.sql，更新包 `min_version` 为 2.66.0，更老的库不在支持范围）。
+  - 新增 `SchemaMigrate::drift()`：`migrate.php status` 会主动比对 BASELINE / schema 种子 / NB_VERSION，不一致直接告警，避免以后再漂。
+  - `run()` 缺文件时的提示改为点名具体文件，并从「缺少迁移文件」改为可照做的说明。
+
+- **`nb_versions` 唯一键缺 `software_id`**：原 `uk_ver_channel (version, channel)`，多软件下两个软件都发 `1.0.0-stable` 会撞 1062，提示「该版本号已存在」，而另一个软件其实根本没有这个版本。改为 `(software_id, version, channel)`（`schema.sql` 已同步）。
+  - 配套 `install/migrate_version_uk.php`：幂等重建索引；旧键比新键更严，所以 DROP+ADD 不会因重复行失败；旧键已被删过时先查重，有重复则中止且不动库。
+
+- **编辑版本撞唯一键返回「服务器内部错误」**：`version_save` 的新增路径有 try/catch，编辑路径（`$id > 0`）没有，改成已存在的版本号时未捕获 PDOException 会一路冒到入口的兜底 catch。日志里 7 次 `Duplicate entry '2.66.4.28-stable'` 即此路径。两条路径现在统一返回「该版本号在该软件 / 渠道下已存在」。
+
+- **数组入参导致 500**：40+ 处 `(string) Util::get($input, 'x', '')` 未判标量，请求体传 `{"password":["a"]}` 会触发 `Array to string conversion` 警告，被 bootstrap 的错误处理器升级成异常 → 500。新增 `Util::raw()`（不 trim、判 is_scalar），全项目替换 49 处 `Util::get` 与 26 处请求参数直接强转。密码字段仍不 trim（用 `str()` 会吃掉尾部空格导致登录失败）。
+
 ## [2.66.4.40] - 2026-12-07
 
 ### 改进：IP 黑名单改用专用错误码 4007，SDK 可直接提示

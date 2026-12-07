@@ -269,10 +269,10 @@ class Handshake
      */
     public static function create(array $input): array
     {
-        $ephPub = (string) ($input['eph_pub'] ?? '');
-        $nc     = (string) ($input['nc'] ?? '');
+        $ephPub = Util::raw($input, 'eph_pub');
+        $nc     = Util::raw($input, 'nc');
         $ts     = (int) ($input['ts'] ?? 0);
-        $mhash  = preg_replace('/[^a-f0-9]/', '', (string) ($input['mhash'] ?? ''));
+        $mhash  = preg_replace('/[^a-f0-9]/', '', Util::raw($input, 'mhash'));
 
         // 频控：握手是最容易被滥用的端点（无认证），单独限一道
         if (!RateLimit::byIp('hs31', self::RATE_PER_MIN)) {
@@ -389,11 +389,11 @@ class Handshake
      */
     public static function openRequest(array $input): array
     {
-        $sid  = preg_replace('/[^a-f0-9]/', '', (string) ($input['sid'] ?? ''));
+        $sid  = preg_replace('/[^a-f0-9]/', '', Util::raw($input, 'sid'));
         $seq  = (int) ($input['seq'] ?? 0);
         $t    = (int) ($input['t'] ?? 0);
-        $data = (string) ($input['data'] ?? '');
-        $mac  = (string) ($input['mac'] ?? '');
+        $data = Util::raw($input, 'data');
+        $mac  = Util::raw($input, 'mac');
 
         if ($sid === '' || strlen($sid) !== 32 || $seq <= 0 || $data === '') {
             throw new CryptoException('missing_field', '3.1.3 信封缺少必要字段 sid/seq/data');

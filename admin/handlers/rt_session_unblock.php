@@ -17,7 +17,7 @@ AdminPermission::require($admin, AdminPermission::RT_SESSION_BLOCK);
 // 注意：参数名绝不能用 token —— SessionCookie::fromRequest() 的取令牌优先级
 // 是 X-Token 头 > body.token > Cookie，body 里叫 token 的业务参数会被入口
 // 当成管理员令牌去验证，必然 1003 并清掉管理端 Cookie（管理员被登出）。
-$token = (string) ($requestData['session_token'] ?? '');
+$token = Util::raw($requestData, 'session_token');
 if ($token === '') {
     Response::error(1001, '缺少会话令牌');
 }

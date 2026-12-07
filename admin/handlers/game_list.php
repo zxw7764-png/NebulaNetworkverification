@@ -14,7 +14,7 @@
 
 $page = max(1, Util::int($input, 'page', 1));
 $size = min(100, max(1, Util::int($input, 'size', 20)));
-$game = strtolower(trim((string) Util::get($input, 'game', '')));
+$game = strtolower(trim(Util::raw($input, 'game', '')));
 
 $where  = ['1=1'];
 $params = [];

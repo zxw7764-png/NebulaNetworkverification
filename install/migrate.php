@@ -47,10 +47,23 @@ if ($cmd === 'baseline') {
 }
 
 $cur = SchemaMigrate::current();
+
+// 基线自检：BASELINE / schema.sql 种子 / NB_VERSION 三者必须一致。
+// 历史坑：三者曾分别是 2.65.11 / 2.65.16 / 2.66.x，按提示 baseline 到
+// 2.65.11 会让 run() 去找早已删除的迁移文件并整体中止。这里主动报出来。
+$drift = SchemaMigrate::drift();
+foreach ($drift as $d) {
+    echo "!! 基线不一致：{$d}\n";
+}
+if ($drift) {
+    echo "   请先统一这三处再执行迁移，否则待迁移清单不可信。\n";
+}
+
 if ($cur === '' || $cur === '0') {
     echo "!! 数据库尚无 schema_version 标记。\n";
     echo "   全新安装（由本包 schema.sql 建库）请执行: php install/migrate.php baseline " . SchemaMigrate::BASELINE . "\n";
     echo "   老库升级请先确认当前代码版本后执行: php install/migrate.php baseline <老版本号>\n";
+    echo "   注意：不要随意填小于 " . SchemaMigrate::BASELINE . " 的版本，否则会重跑去已并入基线、且文件已删除的老迁移。\n";
     exit(1);
 }
 

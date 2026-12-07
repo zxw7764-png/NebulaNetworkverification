@@ -48,7 +48,7 @@ if ($softwareId > 0) {
 }
 
 // 风险等级筛选
-$level = strtoupper(trim((string) ($requestData['level'] ?? '')));
+$level = strtoupper(trim(Util::raw($requestData, 'level')));
 if (in_array($level, ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'], true)) {
     $where .= ' AND d.rt_risk_level = ?';
     $params[] = $level;

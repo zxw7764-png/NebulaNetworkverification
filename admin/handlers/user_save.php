@@ -25,7 +25,7 @@ if ($op === 'save') {
 // ------------------------------------------------------------------
 if ($op === 'create') {
     $username = Util::str($input, 'username', '');
-    $password = (string) Util::get($input, 'password', '');
+    $password = Util::raw($input, 'password', '');
 
     if (!preg_match('/^[a-zA-Z0-9_\x{4e00}-\x{9fa5}]{3,32}$/u', $username)) {
         Response::error(1001, '用户名需 3-32 位字母、数字、下划线或中文');

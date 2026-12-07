@@ -18,7 +18,7 @@ if (!defined("NB_AGENT_ENTRY")) {
  */
 
 $username = Util::str($input, 'username', '');
-$password = (string) Util::get($input, 'password', '');
+$password = Util::raw($input, 'password', '');
 
 if ($username === '' || $password === '') {
     Response::error(1001, '请输入账号和密码');

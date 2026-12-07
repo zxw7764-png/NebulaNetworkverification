@@ -249,7 +249,7 @@ CREATE TABLE IF NOT EXISTS `nb_versions` (
   `status`        TINYINT      NOT NULL DEFAULT 1 COMMENT '1发布 0下架',
   `created_at`    INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_ver_channel` (`version`, `channel`)
+  UNIQUE KEY `uk_ver_channel` (`software_id`, `version`, `channel`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='版本发布';
 
 -- ------------------------------------------------------------
@@ -980,7 +980,7 @@ VALUES
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
 
 INSERT INTO `nb_settings` (`skey`, `svalue`, `remark`, `updated_at`) VALUES
-  ('schema_version', '2.65.16', '数据库结构版本（全新安装基线，等于 NB_VERSION）', UNIX_TIMESTAMP()),
+  ('schema_version', '2.66.4.41', '数据库结构版本（全新安装基线，等于 NB_VERSION）', UNIX_TIMESTAMP()),
   ('site_name',        'Nebula Menu',    '站点名称', UNIX_TIMESTAMP()),
   ('site_sub',         '次世代游戏增强菜单', '站点副标题', UNIX_TIMESTAMP()),
   ('site_notice',      '',               '全局公告', UNIX_TIMESTAMP()),

@@ -37,7 +37,7 @@ if ($op === 'status') {
 }
 
 if ($op === 'activate') {
-    $key = strtolower(trim((string) Util::get($input, 'license_key', '')));
+    $key = strtolower(trim(Util::raw($input, 'license_key', '')));
     if (!preg_match('/^[0-9a-f]{32}$/', $key)) {
         Response::error(1001, '授权码格式不正确（应为 32 位十六进制）');
     }

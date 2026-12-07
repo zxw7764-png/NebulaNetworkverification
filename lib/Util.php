@@ -167,6 +167,19 @@ class Util
         return isset($arr[$key]) && is_scalar($arr[$key]) ? (int) $arr[$key] : $default;
     }
 
+    /**
+     * 取字符串参数，**不 trim**。
+     * 用于密码 / 密钥 / 哈希这类首尾空白有意义的字段：
+     * 用 str() 会悄悄吃掉密码尾部的空格，用户明明输对了却登不进去。
+     * 与 str() 一样做 is_scalar 判断 —— 直接 `(string) $arr[$key]` 遇到数组入参
+     * 会触发 "Array to string conversion" 警告，而 bootstrap 的错误处理器
+     * 会把警告升级成异常，最终变成一个莫名其妙的 500。
+     */
+    public static function raw(array $arr, string $key, string $default = ''): string
+    {
+        return isset($arr[$key]) && is_scalar($arr[$key]) ? (string) $arr[$key] : $default;
+    }
+
     public static function str(array $arr, string $key, string $default = ''): string
     {
         return isset($arr[$key]) && is_scalar($arr[$key]) ? trim((string) $arr[$key]) : $default;

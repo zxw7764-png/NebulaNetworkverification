@@ -19,7 +19,7 @@ $gameNames = array_merge(
 );
 
 $id = Util::int($input, 'id', 0);
-$game = strtolower(trim((string) Util::get($input, 'game', '')));
+$game = strtolower(trim(Util::raw($input, 'game', '')));
 $table = Database::t('game_scores');
 
 if ($id > 0) {

@@ -11,7 +11,7 @@
  */
 
 $username = Util::str($input, 'username', '');
-$password = (string) Util::get($input, 'password', '');
+$password = Util::raw($input, 'password', '');
 
 if ($username === '' || $password === '') {
     Response::error(1001, '请输入账号和密码');
@@ -32,7 +32,7 @@ $totpGrace   = is_array($totpPending)
     && (string) ($totpPending['u'] ?? '') === $username
     && (time() - (int) ($totpPending['t'] ?? 0)) <= 180;
 
-if (!$totpGrace && !Captcha::verify((string) Util::get($input, 'captcha', ''))) {
+if (!$totpGrace && !Captcha::verify(Util::raw($input, 'captcha', ''))) {
     Response::error(1002, '验证码错误或已过期');
 }
 
@@ -58,7 +58,7 @@ if (RateLimit::count($failIp, $lockWindow) >= $lockMax) {
 }
 
 // 二次验证动态码（绑定 TOTP 的账号才需要；未绑定时该字段被忽略）
-$totp = preg_replace('/\s+/', '', (string) Util::get($input, 'totp', ''));
+$totp = preg_replace('/\s+/', '', Util::raw($input, 'totp', ''));
 
 $r = AdminAuth::login($username, $password, $totp);
 

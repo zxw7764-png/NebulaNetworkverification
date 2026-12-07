@@ -15,7 +15,7 @@
 
 $token     = Util::str($requestData, 'token', '');
 $machineId = Util::str($requestData, 'machine_id', '');
-$password  = (string) Util::get($requestData, 'password', '');
+$password  = Util::raw($requestData, 'password', '');
 $unbindAll = (bool) Util::get($requestData, 'all', false);
 
 $v = Session::validate($token, $machineId !== '' ? $machineId : null, true);

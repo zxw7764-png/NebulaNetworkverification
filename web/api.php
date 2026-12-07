@@ -226,15 +226,15 @@ switch ($action) {
         $swCtx = web_current_software();
 
         $username = Util::str($input, 'username', '');
-        $password = (string) Util::get($input, 'password', '');
-        $confirm  = (string) Util::get($input, 'password2', '');
+        $password = Util::raw($input, 'password', '');
+        $confirm  = Util::raw($input, 'password2', '');
         $email    = Util::str($input, 'email', '');
 
         if ($password !== $confirm) {
             Response::error(1001, '两次输入的密码不一致');
         }
         // 图形验证码：防脚本批量注册（留言板/反馈同款机制）
-        if (!Captcha::verify((string) Util::get($input, 'captcha', ''))) {
+        if (!Captcha::verify(Util::raw($input, 'captcha', ''))) {
             Response::error(1001, '验证码错误或已过期');
         }
         Captcha::clear();
@@ -661,7 +661,7 @@ switch ($action) {
         $uid  = (int) $user['id'];
 
         // 验证码：放在 RateLimit 之前，答错不消耗发言频次
-        if (!Captcha::verify((string) Util::get($input, 'captcha', ''))) {
+        if (!Captcha::verify(Util::raw($input, 'captcha', ''))) {
             Response::error(1001, '验证码不正确或已过期，请重新输入');
         }
 
@@ -670,7 +670,7 @@ switch ($action) {
             Response::error(5001, '发言过于频繁，请稍后再试');
         }
 
-        $content = trim((string) Util::get($input, 'content', ''));
+        $content = trim(Util::raw($input, 'content', ''));
         $parent  = (int) Util::get($input, 'parent_id', 0);
 
         // 长度按「字符」算，避免中文被按字节截断
@@ -823,9 +823,9 @@ switch ($action) {
         }
 
         $type    = (int) Util::get($input, 'type', 1);
-        $title   = trim((string) Util::get($input, 'title', ''));
-        $content = trim((string) Util::get($input, 'content', ''));
-        $contact = trim((string) Util::get($input, 'contact', ''));
+        $title   = trim(Util::raw($input, 'title', ''));
+        $content = trim(Util::raw($input, 'content', ''));
+        $contact = trim(Util::raw($input, 'contact', ''));
 
         if (!array_key_exists($type, web_feedback_types())) {
             $type = 4;

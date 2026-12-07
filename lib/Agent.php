@@ -349,8 +349,8 @@ class Agent
         $username = preg_replace('/[^A-Za-z0-9_-]/', '', Util::str($in, 'username', ''));
         $nickname = mb_substr(Util::str($in, 'nickname', ''), 0, 64);
         $contact  = mb_substr(Util::str($in, 'contact', ''), 0, 120);
-        $pass     = (string) Util::get($in, 'password', '');
-        $pass2    = (string) Util::get($in, 'password2', $pass);
+        $pass     = Util::raw($in, 'password', '');
+        $pass2    = Util::raw($in, 'password2', $pass);
 
         $deny = static function (int $c, string $m): array {
             return ['ok' => false, 'code' => $c, 'msg' => $m, 'data' => null];

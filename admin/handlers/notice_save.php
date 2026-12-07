@@ -29,7 +29,7 @@ if ($op === 'delete') {
 
 $id      = Util::int($input, 'id', 0);
 $title   = mb_substr(Util::str($input, 'title', ''), 0, 120);
-$content = (string) Util::get($input, 'content', '');
+$content = Util::raw($input, 'content', '');
 $type    = Util::int($input, 'type', 1);
 $status  = Util::int($input, 'status', 1);
 $sort    = Util::int($input, 'sort', 0);

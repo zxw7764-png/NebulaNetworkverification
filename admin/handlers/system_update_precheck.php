@@ -33,9 +33,9 @@
  *   超过 2 小时的残留 pre_* 包会在本次请求中顺带清理。
  */
 
-$downloadUrl = trim((string) ($input['download_url'] ?? ''));
-$sha256      = strtolower(trim((string) ($input['sha256'] ?? '')));
-$targetVer   = trim((string) ($input['version'] ?? ''));
+$downloadUrl = trim(Util::raw($input, 'download_url'));
+$sha256      = strtolower(trim(Util::raw($input, 'sha256')));
+$targetVer   = trim(Util::raw($input, 'version'));
 $targetBuild = (int) ($input['build'] ?? 0);
 
 if ($targetVer === '' || !preg_match('/^\d+\.\d+\.\d+(\.\d+)?$/', $targetVer)) {

@@ -91,7 +91,7 @@ $name      = mb_substr(trim(Util::str($input, 'name', '')), 0, 60);
 $price     = mb_substr(trim(Util::str($input, 'price', '')), 0, 30);
 $unit      = mb_substr(trim(Util::str($input, 'unit', '元')) ?: '元', 0, 14);
 $duration  = mb_substr(trim(Util::str($input, 'duration', '')), 0, 60);
-$desc      = (string) Util::get($input, 'desc', '');
+$desc      = Util::raw($input, 'desc', '');
 $badge     = mb_substr(trim(Util::str($input, 'badge', '')), 0, 30);
 $highlight = Util::int($input, 'highlight', 0) === 1 ? 1 : 0;
 $sort      = Util::int($input, 'sort', 0);

@@ -17,9 +17,9 @@ if (!defined("NB_AGENT_ENTRY")) {
  * 代理商修改自己的登录密码
  */
 
-$old  = (string) Util::get($input, 'old_password', '');
-$new  = (string) Util::get($input, 'new_password', '');
-$new2 = (string) Util::get($input, 'new_password2', '');
+$old  = Util::raw($input, 'old_password', '');
+$new  = Util::raw($input, 'new_password', '');
+$new2 = Util::raw($input, 'new_password2', '');
 
 if ($old === '' || $new === '') {
     Response::error(1001, '请填写原密码与新密码');

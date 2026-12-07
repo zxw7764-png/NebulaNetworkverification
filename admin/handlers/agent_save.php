@@ -142,7 +142,7 @@ if ($op === 'grant') {
 // ------------------------------------------------------------------
 if ($op === 'reset_password') {
     $id   = Util::int($input, 'id', 0);
-    $pass = (string) Util::get($input, 'password', '');
+    $pass = Util::raw($input, 'password', '');
     if (($pwIssue = Util::passwordIssue($pass)) !== null) {
         Response::error(1001, $pwIssue);
     }
@@ -250,7 +250,7 @@ if ($id > 0) {
 // ------------------------------------------------------------------
 // 新增：必须给初始密码
 // ------------------------------------------------------------------
-$pass = (string) Util::get($input, 'password', '');
+$pass = Util::raw($input, 'password', '');
 if (($pwIssue = Util::passwordIssue($pass)) !== null) {
     Response::error(1001, $pwIssue);
 }

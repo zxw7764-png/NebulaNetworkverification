@@ -28,7 +28,7 @@ $channel = Util::str($input, 'channel', 'stable');
 $url     = Util::str($input, 'download_url', '');
 $hash    = Util::str($input, 'file_hash', '');
 $size    = max(0, Util::int($input, 'file_size', 0));
-$log     = (string) Util::get($input, 'changelog', '');
+$log     = Util::raw($input, 'changelog', '');
 $force   = Util::int($input, 'force_update', 0);
 $status  = Util::int($input, 'status', 1);
 
@@ -68,7 +68,14 @@ $data = [
 ];
 
 if ($id > 0) {
-    Database::update('versions', $data, 'id = :id', ['id' => $id]);
+    // 编辑同样会撞唯一键 (software_id, version, channel)：把版本号改成已存在的
+    // 组合时 PDO 抛 1062，不兜住就会一路冒到 index.php 的 catch，
+    // 前端只看到「服务器内部错误」。这里与新增路径统一成同一句提示。
+    try {
+        Database::update('versions', $data, 'id = :id', ['id' => $id]);
+    } catch (Throwable $e) {
+        Response::error(1001, '该版本号在该软件 / 渠道下已存在');
+    }
     Audit::log($admin, 'version_save', "版本#{$id} {$version}", '编辑版本');
     Response::ok(['id' => $id], '版本已更新');
 }
@@ -77,7 +84,7 @@ $data['created_at'] = time();
 try {
     $newId = Database::insert('versions', $data);
 } catch (Throwable $e) {
-    Response::error(1001, '该版本号已存在');
+    Response::error(1001, '该版本号在该软件 / 渠道下已存在');
 }
 Audit::log($admin, 'version_save', "版本#{$newId} {$version}", '发布版本');
 Response::ok(['id' => $newId], '版本已发布');

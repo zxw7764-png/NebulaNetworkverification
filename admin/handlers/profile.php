@@ -18,8 +18,8 @@ if ($op === 'get') {
 }
 
 if ($op === 'change_password') {
-    $old = (string) Util::get($input, 'old_password', '');
-    $new = (string) Util::get($input, 'new_password', '');
+    $old = Util::raw($input, 'old_password', '');
+    $new = Util::raw($input, 'new_password', '');
 
     // 强度校验（管理员严格档：≥10 位、字母+数字、需含大写或符号、拒绝弱口令）
     if (($pwIssue = Util::passwordIssue($new, true)) !== null) {
@@ -93,7 +93,7 @@ if ($op === 'totp_init') {
 }
 
 if ($op === 'totp_enable') {
-    $code = (string) Util::get($input, 'code', '');
+    $code = Util::raw($input, 'code', '');
     $r = AdminAuth::totpEnable((int) $admin['id'], $code);
     Audit::log($admin, 'totp_enable', "管理员#{$admin['id']} {$admin['username']}",
         $r['ok'] ? '开启二次验证' : '开启二次验证失败：' . $r['msg']);
@@ -104,7 +104,7 @@ if ($op === 'totp_enable') {
 }
 
 if ($op === 'totp_disable') {
-    $pass = (string) Util::get($input, 'password', '');
+    $pass = Util::raw($input, 'password', '');
     $r = AdminAuth::totpDisable((int) $admin['id'], $pass);
     Audit::log($admin, 'totp_disable', "管理员#{$admin['id']} {$admin['username']}",
         $r['ok'] ? '关闭二次验证' : '关闭二次验证失败：' . $r['msg']);

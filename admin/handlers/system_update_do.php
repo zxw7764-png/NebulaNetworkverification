@@ -28,9 +28,9 @@
 // ------------------------------------------------------------------
 // 参数校验
 // ------------------------------------------------------------------
-$downloadUrl = trim((string) ($input['download_url'] ?? ''));
-$sha256      = strtolower(trim((string) ($input['sha256'] ?? '')));
-$targetVer   = trim((string) ($input['version'] ?? ''));
+$downloadUrl = trim(Util::raw($input, 'download_url'));
+$sha256      = strtolower(trim(Util::raw($input, 'sha256')));
+$targetVer   = trim(Util::raw($input, 'version'));
 $targetBuild = (int) ($input['build'] ?? 0);
 
 if ($downloadUrl === '' || !preg_match('#^https://#i', $downloadUrl)) {

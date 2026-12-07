@@ -19,7 +19,7 @@
  * 注意：新建用户必须有密码；「更新」模式下密码可留空（只更新其他字段）。
  */
 
-$content = (string) ($input['content'] ?? '');
+$content = Util::raw($input, 'content');
 if (trim($content) === '') {
     Response::error(1001, '导入内容为空');
 }

@@ -66,7 +66,7 @@ if ($status === Shop::ORDER_CLOSED) {
 }
 
 Database::update('shop_orders', [
-    'trade_no' => (string) ($_POST['trade_no'] ?? ''),
+    'trade_no' => Util::raw($_POST, 'trade_no'),
     'paid_at'  => time(),
 ], 'order_no = :ono AND status = :st', ['ono' => $orderNo, 'st' => $status]);
 

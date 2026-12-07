@@ -27,21 +27,35 @@
  */
 class SchemaMigrate
 {
-    /** 全新安装 schema.sql 已包含的基线版本（等于打此包时的 NB_VERSION） */
-    const BASELINE = '2.65.11';
+    /**
+     * 全新安装 schema.sql 已包含的基线版本。
+     * ------------------------------------------------------------------
+     * 必须与两处保持一致，否则「新装站」与「升级站」的待迁移清单会打架：
+     *   1. install/schema.sql 的 settings 种子值 schema_version
+     *   2. lib/bootstrap.php 的 NB_VERSION
+     * 三者不一致时 migrate.php status 会明确报错（见 schemaSeed() / drift()）。
+     *
+     * 历史坑：本常量曾长期停在 2.65.11，而 schema.sql 种子写的是 2.65.16，
+     * migrate.php 又照本常量提示用户「baseline 2.65.11」——照做会把库标记
+     * 设到迁移登记表之下，导致 run() 去跑早已删除的迁移文件并整体中止。
+     */
+    const BASELINE = '2.66.4.41';
 
     /**
      * 版本 => 迁移文件列表（按版本升序执行）
-     * 注意：老版本的迁移文件只服务「从更老版本升级」的客户，
-     * 新装客户不会执行它们（schema.sql 已内置）。
+     * 注意：登记的文件**必须真实存在于 install/**，且必须随更新包分发
+     * （deploy/make_release.php 的 diff 模式已放行 install/migrate_*）。
+     *
+     * 2.65.x 的条目已移除：那些 DDL（admin_totp / admin_session_bind /
+     * key_rotation / tenant / online_stats / feature_key）自 2.65.16 起已全部
+     * 并进 schema.sql 基线，旧迁移文件本身也已从代码树删除。保留登记只会让
+     * run() 因「缺少迁移文件」整体中止，连后面还能跑的迁移一起停摆。
+     * 更新包的 min_version 为 2.66.0，更老的库不在支持范围内。
      */
     const MIGRATIONS = [
-        '2.65.8'    => ['migrate_admin_totp.php', 'migrate_admin_session_bind.php'],
-        '2.65.11'   => ['migrate_key_rotation.php', 'migrate_tenant.php'],
-        '2.65.12'   => ['migrate_online_stats.php'],
-        '2.65.13'   => ['migrate_feature_key.php'],
         '2.66.4.16' => ['migrate_install_lock.php'],
         '2.66.4.33' => ['migrate_ip_bans.php'],
+        '2.66.4.41' => ['migrate_version_uk.php'],
     ];
 
     /** 数据库中登记的结构版本；未登记返回 ''（未知状态，需人工 baseline） */
@@ -54,6 +68,43 @@ class SchemaMigrate
             return '';
         }
         return (string) $v;
+    }
+
+    /** install/schema.sql 里 settings 种子声明的基线版本；读不到返回 '' */
+    public static function schemaSeed(): string
+    {
+        $file = (defined('NB_ROOT') ? NB_ROOT : dirname(__DIR__)) . '/install/schema.sql';
+        if (!is_file($file)) {
+            return '';
+        }
+        $sql = (string) @file_get_contents($file);
+        if ($sql === '') {
+            return '';
+        }
+        if (preg_match("/\('schema_version',\s*'([0-9.]+)'/", $sql, $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+
+    /**
+     * 基线一致性自检：BASELINE / schema.sql 种子 / NB_VERSION 是否一致。
+     * 返回不一致项的中文说明数组，空数组表示一致。
+     */
+    public static function drift(): array
+    {
+        $out  = [];
+        $seed = self::schemaSeed();
+        $nb   = defined('NB_VERSION') ? (string) NB_VERSION : '';
+
+        if ($seed !== '' && $seed !== self::BASELINE) {
+            $out[] = 'install/schema.sql 的 schema_version 种子是 ' . $seed
+                . '，但 SchemaMigrate::BASELINE 是 ' . self::BASELINE;
+        }
+        if ($nb !== '' && $nb !== self::BASELINE) {
+            $out[] = 'NB_VERSION 是 ' . $nb . '，但 SchemaMigrate::BASELINE 是 ' . self::BASELINE;
+        }
+        return $out;
     }
 
     /** 待执行清单：[[版本, 文件名], ...]（升序） */
@@ -100,7 +151,10 @@ class SchemaMigrate
             }
         }
         if ($res['missing']) {
-            $res['skipped'] = '缺少迁移文件';
+            // 把缺哪些文件带出去：后台升级结果页只显示 skipped 文案，
+            // 不点名的话管理员根本不知道该往 install/ 补什么。
+            $res['skipped'] = '缺少迁移文件 ' . implode('、', $res['missing'])
+                . '（更新包需包含 install/migrate_*.php）';
             return $res;
         }
         $buf = '';

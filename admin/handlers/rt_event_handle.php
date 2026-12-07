@@ -15,7 +15,7 @@ AdminPermission::require($admin, AdminPermission::RT_SECURITY_EVENTS);
 
 $id     = (int) ($requestData['id'] ?? 0);
 $status = (int) ($requestData['status'] ?? -1);
-$note   = (string) ($requestData['note'] ?? '');
+$note   = Util::raw($requestData, 'note');
 
 if ($id <= 0) {
     Response::error(1001, '缺少事件ID');

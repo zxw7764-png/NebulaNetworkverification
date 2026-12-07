@@ -88,7 +88,7 @@ if ($op === 'reset_password') {
     if ((int) $t['role'] === 1) {
         Response::error(1004, '超级管理员密码请使用「修改密码」自助更换');
     }
-    $newPass = (string) Util::get($input, 'new_password', '');
+    $newPass = Util::raw($input, 'new_password', '');
     if (($issue = Util::passwordIssue($newPass, true)) !== null) {
         Response::error(1001, $issue);
     }
@@ -146,7 +146,7 @@ $username = trim(Util::str($input, 'username', ''));
 $nickname = mb_substr(trim(Util::str($input, 'nickname', '')), 0, 64);
 $role     = Util::int($input, 'role', 2);
 $status   = Util::int($input, 'status', 1) === 1 ? 1 : 0;
-$password = (string) Util::get($input, 'password', '');
+$password = Util::raw($input, 'password', '');
 
 // 界面永远不可创建 / 设置超级管理员（防多超管互锁，超管只在 DB 层维护）
 if ($role !== 2 && $role !== 3) {

@@ -105,7 +105,7 @@ if (strtolower(trim($tabAlert)) === 'none') {
 }
 
 // 支付完成回跳的订单号（auto 模式从收银台回来带 ?o=）
-$backOrderNo = strtoupper(trim((string) ($_GET['o'] ?? '')));
+$backOrderNo = strtoupper(trim(Util::raw($_GET, 'o')));
 if (!preg_match('/^S[0-9]{12}[0-9A-F]{10}$/', $backOrderNo)) {
     $backOrderNo = '';
 }

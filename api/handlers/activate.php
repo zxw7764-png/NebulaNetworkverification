@@ -65,7 +65,7 @@ if ($token !== '') {
 } else {
     // 未登录时用用户名 + 密码激活（可选流程）
     $username = Util::str($requestData, 'username', '');
-    $password = (string) Util::get($requestData, 'password', '');
+    $password = Util::raw($requestData, 'password', '');
     if ($username === '' || $password === '') {
         Response::error(1002, '请先登录或提供账号密码');
     }

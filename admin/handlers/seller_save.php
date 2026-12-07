@@ -69,7 +69,7 @@ if ($op === 'toggle') {
 $id        = Util::int($input, 'id', 0);
 $name      = mb_substr(trim(Util::str($input, 'name', '')), 0, 60);
 $logo      = trim(Util::str($input, 'logo', ''));
-$desc      = (string) Util::get($input, 'desc', '');
+$desc      = Util::raw($input, 'desc', '');
 $contact   = mb_substr(trim(Util::str($input, 'contact', '')), 0, 250);
 $url       = trim(Util::str($input, 'url', ''));
 $badge     = mb_substr(trim(Util::str($input, 'badge', '')), 0, 30);

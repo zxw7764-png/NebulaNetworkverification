@@ -195,12 +195,12 @@ class Software
      */
     public static function create(array $in): array
     {
-        $name = trim((string) ($in['name'] ?? ''));
+        $name = trim(Util::raw($in, 'name'));
         if ($name === '' || mb_strlen($name) > 64) {
             return ['ok' => false, 'msg' => '软件名称必填且不超过 64 字'];
         }
 
-        $appKey = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($in['app_key'] ?? ''));
+        $appKey = preg_replace('/[^A-Za-z0-9_-]/', '', Util::raw($in, 'app_key'));
         if ($appKey === '') {
             $appKey = self::genAppKey();
         }
@@ -211,13 +211,13 @@ class Software
         $row = [
             'name'           => $name,
             'app_key'        => $appKey,
-            'min_version'    => trim((string) ($in['min_version'] ?? '')) ?: '1.0.0',
-            'latest_version' => trim((string) ($in['latest_version'] ?? '')) ?: '1.0.0',
+            'min_version'    => trim(Util::raw($in, 'min_version')) ?: '1.0.0',
+            'latest_version' => trim(Util::raw($in, 'latest_version')) ?: '1.0.0',
             'force_update'   => (int) (bool) ($in['force_update'] ?? 0),
-            'update_url'     => trim((string) ($in['update_url'] ?? '')),
-            'update_note'    => trim((string) ($in['update_note'] ?? '')),
+            'update_url'     => trim(Util::raw($in, 'update_url')),
+            'update_note'    => trim(Util::raw($in, 'update_note')),
             'status'         => (int) ($in['status'] ?? 1) === 0 ? 0 : 1,
-            'remark'         => mb_substr(trim((string) ($in['remark'] ?? '')), 0, 250) ?: null,
+            'remark'         => mb_substr(trim(Util::raw($in, 'remark')), 0, 250) ?: null,
             'created_at'     => time(),
             'updated_at'     => time(),
         ];

@@ -8,8 +8,8 @@ AdminPermission::require($admin, AdminPermission::RT_SECURITY_VIEW);
 
 $page = max(1, (int) ($requestData['page'] ?? 1));
 $size = min(100, max(1, (int) ($requestData['size'] ?? 20)));
-$kw   = trim((string) ($requestData['keyword'] ?? ''));
-$state = (string) ($requestData['state'] ?? '');   // active | expired | ''
+$kw   = trim(Util::raw($requestData, 'keyword'));
+$state = Util::raw($requestData, 'state');   // active | expired | ''
 
 $where  = [];
 $params = [];
