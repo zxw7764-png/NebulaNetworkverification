@@ -19,10 +19,20 @@ if (!is_array($ips)) {
 }
 $ips = array_values(array_unique(array_filter(array_map('trim', $ips), fn($v) => $v !== '')));
 
-if (!$ips) {
-    Response::error(1001, '请填写 IP 地址');
+// 解除操作可以只传记录 id（列表里点「解除」/ 批量解除走的就是这条路），
+// 此时 ips 本来就是空的 —— 不能拿「没填 IP」把它挡在门外。
+$ids = $requestData['ids'] ?? [];
+if (!is_array($ids)) {
+    $ids = array_filter(array_map('intval', explode(',', (string) $ids)));
 }
-if (count($ips) > 500) {
+$ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($v) => $v > 0)));
+
+$byIds = ($op === 'remove' && $ids);
+
+if (!$ips && !$byIds) {
+    Response::error(1001, $op === 'remove' ? '请选择要解除的 IP' : '请填写 IP 地址');
+}
+if (count($ips) > 500 || count($ids) > 500) {
     Response::error(1001, '单次最多操作 500 个 IP');
 }
 
@@ -51,8 +61,7 @@ if ($op === 'add') {
 
 if ($op === 'remove') {
     // ids 优先（列表里点「解除」传记录 id），否则按 IP 字符串
-    $ids = $requestData['ids'] ?? [];
-    if (is_array($ids) && $ids) {
+    if ($byIds) {
         $n = 0;
         foreach ($ids as $id) {
             $n += IpBan::unbanById((int) $id);
