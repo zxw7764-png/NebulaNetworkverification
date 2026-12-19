@@ -164,6 +164,39 @@ $list = array_map(function ($c) use ($groupNames, $agentNames) {
     ];
 }, $rows);
 
+// 使用者信息（卡密激活后 used_by 指向用户）：列表展示用户名 / 状态，
+// 操作列提供解绑 / 封禁 / 踢下线快捷入口，省得每次去用户管理页搜人。
+$usedIds = array_values(array_unique(array_filter(array_map(
+    static fn ($x) => (int) $x['used_by'],
+    $list
+), static fn ($v) => $v > 0)));
+$usedUsers = [];
+if ($usedIds) {
+    $uw = ['id IN (' . implode(',', array_fill(0, count($usedIds), '?')) . ')'];
+    $up = $usedIds;
+    // 租户管理员只能看到自己软件下的用户
+    Tenant::applyPositional($uw, $up);
+    $uRows = Database::all(
+        'SELECT id, username, status, ban_expire FROM ' . Database::t('users')
+        . ' WHERE ' . implode(' AND ', $uw),
+        $up
+    );
+    foreach ($uRows as $u) {
+        $st  = (int) $u['status'];
+        $bex = (int) ($u['ban_expire'] ?? 0);
+        $usedUsers[(int) $u['id']] = [
+            'username'    => (string) $u['username'],
+            'status'      => $st,
+            'status_text' => [0 => '封禁', 1 => '正常', 2 => '冻结'][$st] ?? '未知',
+            'ban_text'    => in_array($st, [0, 2], true) && $bex > 0 ? '至 ' . Util::date($bex) : '',
+        ];
+    }
+}
+foreach ($list as &$item) {
+    $item['used_user'] = $usedUsers[(int) $item['used_by']] ?? null;
+}
+unset($item);
+
 // 概览统计（卡密页顶部一排数字）：与列表同一套租户过滤
 $overview = [];
 try {

@@ -1,6 +1,6 @@
 import { api, apiDownload } from '../core/api.js';
 import { register, PAGE_DESC } from '../core/router.js';
-import { pageState, resetPageState } from '../core/state.js';
+import { pageState, resetPageState, can } from '../core/state.js';
 import { loading, empty, esc, tag, statusTag, downloadBlob, copyText } from '../core/util.js';
 import { dotag, codePill, relTime, summaryBar } from '../core/cells.js';
 import {
@@ -68,6 +68,7 @@ async function render() {
     if (res.code !== 0) return;
     const d = res.data;
     const isExtView = st.agent_id === 'ext';
+    const canUserEdit = can('user.edit');
 
     const rows = d.list.map(x => {
         const [stText, stColor] = x.is_ext
@@ -88,7 +89,13 @@ async function render() {
                 ? dotag('外部导入', 'yellow')
                 : (x.agent_id > 0 ? dotag(x.agent_name || ('代理#' + x.agent_id), 'orange') : dotag('官方', 'gray'))}</td>
             <td>${dotag(stText, stColor)}</td>
-            <td>${x.used_text ? `<span class="mono" style="font-size:12px">${esc(x.used_text)}</span>` : '<span style="color:var(--text-faint)">-</span>'}</td>
+            <td>${x.is_ext
+                ? (x.used_text ? `<span class="mono" style="font-size:12px">${esc(x.used_text)}</span>` : '<span style="color:var(--text-faint)">-</span>')
+                : (x.used_by > 0
+                    ? (x.used_user
+                        ? `<b style="font-weight:500">${esc(x.used_user.username)}</b> <small class="row-sub" style="display:inline">UID:${x.used_by}</small>${x.used_user.status !== 1 ? ' ' + dotag(x.used_user.status_text, 'red', x.used_user.ban_text || '') : ''}`
+                        : `<span class="mono" style="font-size:12px">UID:${x.used_by}</span>`)
+                    : '<span style="color:var(--text-faint)">-</span>')}</td>
             <td style="font-size:12.5px;color:var(--text-sub)" title="${esc(x.used_at)}">${esc(relTime(x.used_at_ts || x.used_at))}</td>
             <td style="font-size:12.5px">${x.expire_text === '永久'
                 ? dotag('永久', 'purple')
@@ -98,7 +105,13 @@ async function render() {
                 : `
                 <button class="link-btn" data-act="detail" data-id="${x.id}">详情</button>
                 ${x.status === 0 ? `<button class="link-btn" data-act="edit" data-id="${x.id}">编辑</button>` : ''}
-                ${x.status === 0 ? `<button class="link-btn danger" data-act="void" data-id="${x.id}">作废</button>` : ''}`}
+                ${x.status === 0 ? `<button class="link-btn danger" data-act="void" data-id="${x.id}">作废</button>` : ''}
+                ${canUserEdit && x.used_by > 0 && x.used_user ? `
+                    <button class="link-btn" data-act="user-unbind" data-uid="${x.used_by}" data-uname="${esc(x.used_user.username)}">解绑</button>
+                    ${x.used_user.status === 1
+                        ? `<button class="link-btn danger" data-act="user-ban" data-uid="${x.used_by}" data-uname="${esc(x.used_user.username)}">封禁</button>`
+                        : `<button class="link-btn" data-act="user-unban" data-uid="${x.used_by}" data-uname="${esc(x.used_user.username)}">解封</button>`}
+                    <button class="link-btn" data-act="user-kick" data-uid="${x.used_by}" data-uname="${esc(x.used_user.username)}">踢下线</button>` : ''}`}
             </td>
         </tr>`;
     }).join('');
@@ -219,6 +232,10 @@ async function render() {
             else if (b.dataset.act === 'edit') cardEdit(id);
             else if (b.dataset.act === 'void') voidCard(id);
             else if (b.dataset.act === 'del') extCardDelete([id]);
+            else if (b.dataset.act === 'user-unbind') cardUserUnbind(parseInt(b.dataset.uid, 10), b.dataset.uname);
+            else if (b.dataset.act === 'user-ban') cardUserBan(parseInt(b.dataset.uid, 10), b.dataset.uname);
+            else if (b.dataset.act === 'user-unban') cardUserUnban(parseInt(b.dataset.uid, 10), b.dataset.uname);
+            else if (b.dataset.act === 'user-kick') cardUserKick(parseInt(b.dataset.uid, 10), b.dataset.uname);
         });
     });
 
@@ -922,4 +939,51 @@ function voidCard(id) {
         const res = await api('card_void', { op: 'single', card_id: id });
         if (res.code === 0) { toast('已作废'); render(); }
     }, true);
+}
+
+/**
+ * 卡密使用者快捷操作
+ * 卡密被激活后 used_by 指向使用者。换机 / 违规时要在用户管理页搜人再操作，
+ * 这里直接复用既有接口：user_kick（清空设备 / 踢下线）、user_batch_op（封禁 / 解封）。
+ */
+function cardUserUnbind(uid, name) {
+    confirmBox('解绑使用者设备', `将解绑用户「${name}」绑定的全部设备并强制下线，确定继续？`, async () => {
+        const res = await api('user_kick', { op: 'clear_devices', user_id: uid });
+        if (res.code === 0) { toast(res.msg); render(); }
+    }, true);
+}
+
+function cardUserBan(uid, name) {
+    openModal(`封禁使用者 · ${name}`, `
+        <div class="row2">
+            <div class="field"><label>封禁时长</label><input id="cbBanDur" type="number" min="0" value="0" placeholder="0=永久"></div>
+            <div class="field"><label>单位</label><select id="cbBanUnit">
+                <option value="day" selected>天</option><option value="week">星期</option><option value="month">月</option>
+                <option value="year">年</option><option value="hour">小时</option><option value="minute">分钟</option><option value="second">秒</option>
+            </select></div>
+        </div>
+        <div class="hint">0=永久封禁，限时封禁到期自动解封；封禁会立即踢掉该用户全部会话</div>`,
+        [{ text: '取消', cls: 'ghost', act: closeModal },
+         { text: '确定封禁', cls: 'danger', act: async () => {
+             const res = await api('user_batch_op', {
+                 op: 'status', value: 0, ids: [uid],
+                 duration: parseInt(document.getElementById('cbBanDur').value, 10) || 0,
+                 unit: document.getElementById('cbBanUnit').value,
+             });
+             if (res.code === 0) { toast(res.msg); closeModal(); render(); }
+         }}]);
+}
+
+function cardUserUnban(uid, name) {
+    confirmBox('解封使用者', `解除用户「${name}」的封禁 / 冻结状态，确定继续？`, async () => {
+        const res = await api('user_batch_op', { op: 'status', value: 1, ids: [uid] });
+        if (res.code === 0) { toast(res.msg); render(); }
+    });
+}
+
+function cardUserKick(uid, name) {
+    confirmBox('强制下线', `将踢出用户「${name}」的全部登录会话，确定继续？`, async () => {
+        const res = await api('user_kick', { op: 'kick', user_id: uid });
+        if (res.code === 0) { toast(res.msg); render(); }
+    });
 }
